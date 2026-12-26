@@ -1,6 +1,7 @@
 // On-screen instruments, prompts and rewards.
 import { h, ICON, money, fmt, clear } from './dom.js';
-import { STATS } from '../cars/data.js';
+import { STATS, dealerPrice } from '../cars/data.js';
+import { CARS } from '../cars/specs.js';
 import { INFINITE_MONEY } from '../game/profile.js';
 import { clamp } from '../math.js';
 
@@ -14,10 +15,10 @@ export class Hud {
   toast(t, ms = 2600) { const e = h('div.toast', {}, t); this.toasts.append(e); while (this.toasts.children.length > 3) this.toasts.firstChild.remove(); setTimeout(() => e.remove(), ms); }
   place(n, first, bonus) { this.aN.textContent = n; this.aS.textContent = first ? `Discovered, +$RS ${fmt(bonus)}` : ''; this.area.classList.add('on'); clearTimeout(this.aT); this.aT = setTimeout(() => this.area.classList.remove('on'), first ? 4200 : 2600); }
   points(v, t, ms = 1700) { this.scoreB.textContent = v; this.scoreT.textContent = t; this.score.classList.add('on'); this.sT = ms / 1000; }
-  mode(m) { const K = (k, t) => h('span', {}, h('kbd', {}, k), ' ' + t); clear(this.hint).append(...(m === 'drive' ? [K('W', 'Drive'), K('S', 'Brake'), K('Space', 'Handbrake'), K('C', 'Camera'), K('F', 'Get out'), K('R', 'Reset')] : [K('W A S D', 'Walk'), K('Shift', 'Run'), K('Mouse', 'Look'), K('G', 'Cars'), K('F', 'Enter car')])); this.hint.style.opacity = 1; clearTimeout(this.hT); this.hT = setTimeout(() => (this.hint.style.opacity = 0), 14000); this.gauge.hidden = m !== 'drive'; }
+  mode(m) { const K = (k, t) => h('span', {}, h('kbd', {}, k), ' ' + t); clear(this.hint).append(...(m === 'drive' ? [K('W', 'Drive'), K('S', 'Brake'), K('Space', 'Handbrake'), K('C', 'Camera'), K('F', 'Get out'), K('R', 'Reset')] : [K('W A S D', 'Walk'), K('Shift', 'Run'), K('Mouse', 'Look'), K('G', 'Cars'), K('F', 'Enter car'), K('E', 'Use, buy')])); this.hint.style.opacity = 1; clearTimeout(this.hT); this.hT = setTimeout(() => (this.hint.style.opacity = 0), 14000); this.gauge.hidden = m !== 'drive'; }
   frame(dt) {
     const g = this.g; if (this.addT > 0) { this.addT -= dt; if (this.addT <= 0) this.add.textContent = ''; } if (this.sT > 0) { this.sT -= dt; if (this.sT <= 0) this.score.classList.remove('on'); } const D = g.drift; if (D && D.live && D.p > 60 && g.mode === 'drive') this.points(fmt(D.p), 'Drift', 400);
-    this.tk = (this.tk || 0) + dt; if (this.tk > 0.25) { this.tk = 0; const H = Math.floor(g.hour), M = Math.floor((g.hour - H) * 60), t = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`; if (this.time.textContent !== t) this.time.textContent = t; const w = { clear: 'Clear', cloudy: 'Cloudy', overcast: 'Overcast', rain: 'Rain' }[g.prof.set.weather]; if (this.wx.textContent !== w) this.wx.textContent = w; const near = g.near(); if (near !== this.nr || g.entry !== this.ne) { this.nr = near; this.ne = g.entry; clear(this.prompt); if (near) this.prompt.append(h('kbd', {}, 'F'), `Get in the ${g.car.S.name}`); this.prompt.hidden = !near; } if (!this.perf.hidden) this.perf.textContent = `${Math.round(1000 / (g.ms || 16.7))} fps, ${g.pipe.w} × ${g.pipe.h}, ${g.q}, ${g.r.info.render.calls} draws, ${(g.r.info.render.triangles / 1e6).toFixed(1)}M tris`; }
+    this.tk = (this.tk || 0) + dt; if (this.tk > 0.25) { this.tk = 0; const H = Math.floor(g.hour), M = Math.floor((g.hour - H) * 60), t = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`; if (this.time.textContent !== t) this.time.textContent = t; const w = { clear: 'Clear', cloudy: 'Cloudy', overcast: 'Overcast', rain: 'Rain' }[g.prof.set.weather]; if (this.wx.textContent !== w) this.wx.textContent = w; const near = g.near(), use = g.use; if (near !== this.nr || g.entry !== this.ne || use !== this.us) { this.nr = near; this.ne = g.entry; this.us = use; clear(this.prompt); if (near) this.prompt.append(h('kbd', {}, 'F'), `Get in the ${g.car.S.name}`); if (use) this.prompt.append(h('kbd', {}, 'E'), use.label || `Buy the ${CARS.find((c) => c.id === use.act[1]).name}, $RS ${fmt(dealerPrice(use.act[1]))}`); this.prompt.hidden = !near && !use; } if (!this.perf.hidden) this.perf.textContent = `${Math.round(1000 / (g.ms || 16.7))} fps, ${g.pipe.w} × ${g.pipe.h}, ${g.q}, ${g.r.info.render.calls} draws, ${(g.r.info.render.triangles / 1e6).toFixed(1)}M tris`; }
     if (g.mode === 'drive') this.dial();
   }
   dial() {

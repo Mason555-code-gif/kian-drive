@@ -116,7 +116,7 @@ export function buildGround(grid, c) {
     const n = O.length, iu0 = l.u0 + sw, iu1 = l.u1 - sw, iv0 = l.v0 + sw, iv1 = l.v1 - sw;
     const R = O.map(([u, v, nx, ny]) => { const N = [cs * nx - sn * ny, 0, sn * nx + cs * ny], iu = clamp(u, iu0, iu1), iv = clamp(v, iv0, iv1); return [V(u, v, -0.02, S.CURB, u + v, 0, 0, 0, N), V(u, v, CURB - 0.02, S.CURB, u + v, 0.13, 0, 0, N), V(u, v, CURB - 0.02, S.CURB, u, v), V(u - nx * 0.28, v - ny * 0.28, CURB, S.CURB, u, v), V(u - nx * 0.28, v - ny * 0.28, CURB, S.WALK, u, v), V(iu, iv, CURB, S.WALK, iu, iv)]; });
     for (let k = 0; k < n; k++) { const q = R[k], w = R[(k + 1) % n]; g.quad(q[1], w[1], w[0], q[0]); g.quad(q[3], w[3], w[2], q[2]); g.quad(q[5], w[5], w[4], q[4]); }
-    const T = { downtown: S.PLAZA, midtown: S.YARD, lowrise: S.LOT, village: S.LOT, houses: S.LAWN, industrial: S.YARD, parking: S.LOT, park: S.LAWN, park1: S.LAWN, plaza: S.PLAZA, beach: S.PLAZA, stadium: S.PLAZA }[l.type];
+    const T = { downtown: S.PLAZA, midtown: S.YARD, lowrise: S.LOT, village: S.LOT, houses: S.LAWN, industrial: S.YARD, parking: S.LOT, park: S.LAWN, park1: S.LAWN, plaza: S.PLAZA, beach: S.PLAZA, stadium: S.PLAZA, dealer: S.PLAZA, fuel: S.LOT, customs: S.LOT }[l.type];
     patch(iu0, iv0, iu1, iv1, CURB, T, null, 13);
     if (l.type === 'park' || l.type === 'park1') { const cu = (iu0 + iu1) / 2, cv = (iv0 + iv1) / 2; patch(iu0, cv - 1.8, iu1, cv + 1.8, CURB + 0.03, S.GRAVEL); patch(cu - 1.8, iv0, cu + 1.8, iv1, CURB + 0.032, S.GRAVEL); }
   }

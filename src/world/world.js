@@ -8,9 +8,15 @@ import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js'
 import { Vegetation, Grass } from './vegetation.js';
 import { makePools, landmark, turbine, PINFO } from './props.js';
 import { propMaterial } from '../gfx/pg.js';
+import { Venues, VN } from './venues.js';
+import { shopSigns } from './signs.js';
+import { SatPainter, TILE } from './sat.js';
 import { clamp, lerp } from '../math.js';
 
 const BS = 11, HC = 24;
+// Neighbourhoods of Kian in street-grid coordinates
+export const DISTRICTS = [['Downtown Kian', 0, 0], ['Halden Heights', 2150, -1250], ['Westgate', -2150, 1080], ['Harbour Point', 1450, 1650], ['Pine Hill', -1700, -1450], ['Midtown', 0, -1150], ['Eastport Docks', 2700, 1300], ['Marina Beach', 0, 2620], ['Northgate', 100, -2250], ['Westbrook', -2850, -350], ['Riverside', 2700, -150], ['Old Town', -1150, 300], ['Southbank', -300, 1500], ['Arts Quarter', 1150, 250], ['Garden District', -1450, 2150]];
+const district = (u, v) => { if (v > 2420) return 'Marina Beach'; let b = 0, bd = 1e9; DISTRICTS.forEach((q, i) => { const d = Math.hypot(q[1] - u, q[2] - v) - (i < 5 ? 260 : 0); if (d < bd) { bd = d; b = i; } }); return DISTRICTS[b][0]; };
 export class World {
   constructor(renderer, scene) { this.r = renderer; this.scene = scene; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; scene.add(this.root); this.items = []; this.wait = new Map(); this.rid = 1; this.view = 1; this.detail = 1; this.anims = []; this.o = [0, 0]; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.probeSkip = []; }
   async load(tex, progress) {
@@ -20,7 +26,7 @@ export class World {
     this.P = P; this.H = P.H; this.bio = P.bio; this.grids = P.grids.map((g) => new Grid(g)); this.lines = P.lines; this.graph = P.graph; this.B = P.buildings;
     const dt = (d, f, t, lin) => { const x = new THREE.DataTexture(d, N, N, f, t); x.minFilter = lin ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; x.magFilter = lin ? THREE.LinearFilter : THREE.NearestFilter; x.generateMipmaps = !!lin; x.needsUpdate = true; return x; };
     G.tHeight.value = dt(P.H, THREE.RedFormat, THREE.FloatType); G.tBio.value = dt(P.bio, THREE.RGBAFormat, THREE.UnsignedByteType, true); G.tLand.value = dt(P.land, THREE.RGBAFormat, THREE.UnsignedByteType, true);
-    this.terrain = new Terrain(P.mm); this.root.add(this.terrain.mesh); this.gmat = groundMaterial(); this.bmat = buildingMaterial(); this.pmat = propMaterial();
+    this.terrain = new Terrain(P.mm); this.root.add(this.terrain.mesh); this.gmat = groundMaterial(); this.bmat = buildingMaterial(shopSigns(this.r)); this.pmat = propMaterial();
     // Ocean follows the camera; the lake is a separate disc
     this.wmat = waterMaterial(tex.water); const og = new THREE.CircleGeometry(1, 96); og.rotateX(-Math.PI / 2); this.ocean = new THREE.Mesh(og, this.wmat); this.ocean.scale.setScalar(15000); this.ocean.frustumCulled = false; this.ocean.renderOrder = 2; this.root.add(this.ocean);
     const lm = waterMaterial(tex.water), oc = lm.onBeforeCompile; lm.onBeforeCompile = (s) => { oc(s); s.uniforms.uLevel = { value: LAKE.y }; }; const lg = new THREE.CircleGeometry(1, 64); lg.rotateX(-Math.PI / 2); this.lake = new THREE.Mesh(lg, lm); this.lake.position.set(LAKE.x, LAKE.y, LAKE.z); this.lake.scale.set(LAKE.rx * 1.25, 1, LAKE.rz * 1.25); this.root.add(this.lake);
@@ -28,10 +34,12 @@ export class World {
     this.pools = makePools(P.props); for (const k in this.pools) this.root.add(this.pools[k].mesh);
     const fixed = []; for (const [t, sp] of [[PROP.TREE, 0], [PROP.PALM, 3]]) { const a = P.props[t]; if (a) for (let i = 0; i < a.length; i += 6) fixed.push([a[i], a[i + 1] - 0.05, a[i + 2], a[i + 4], sp === 3 ? 3 : a[i + 5] === 1 ? 1 : 0, (a[i + 3] / 6.3) % 1]); }
     this.veg = new Vegetation(this.r, this, fixed); this.root.add(this.veg.group); this.grass = new Grass(this); this.root.add(this.grass.group);
-    this.cols = []; for (const l of P.lands) { const m = landmark(l, this.root, this.pmat); if (m.anim) this.anims.push(m.anim); for (const c of m.col) this.cols.push({ m, c, x: l.x, z: l.z, cs: Math.cos(-(l.yaw || 0)), sn: Math.sin(-(l.yaw || 0)) }); }
+    this.venues = new Venues(this, P.lands.filter((l) => VN[l.t]), this.r, this.root, this.pmat); this.cols = []; for (const l of P.lands) { if (VN[l.t]) continue; const m = landmark(l, this.root, this.pmat); if (m.anim) this.anims.push(m.anim); for (const c of m.col) this.cols.push({ m, c, x: l.x, z: l.z, cs: Math.cos(-(l.yaw || 0)), sn: Math.sin(-(l.yaw || 0)) }); }
     const tp = P.props[PROP.TURBINE]; if (tp) { const [a, b] = turbine(this.pmat); for (let i = 0; i < tp.length; i += 6) { const g = new THREE.Group(), m = a.clone(), r = b.clone(); m.castShadow = true; g.position.set(tp[i], tp[i + 1], tp[i + 2]); g.rotation.y = tp[i + 3]; r.position.set(0, 67, 3.4); g.add(m, r); this.root.add(g); const ph = tp[i + 5]; this.anims.push((t) => { r.rotation.z = ph + t * 0.9; }); this.cols.push({ c: [0, 0, 2.2], x: tp[i], z: tp[i + 2], cs: 1, sn: 0 }); } }
     this.lampInit();
   }
+  // One satellite map tile, as something drawImage accepts
+  async satTile(L, i, j) { const b = this.satHere ? null : await this.ask({ t: 'sat', L, i, j }); if (b) return b; const P = this.P; this.satHere = this.satHere || new SatPainter({ H: P.H, bio: P.bio, grids: this.grids, lines: this.lines, buildings: this.B, props: P.props, lands: P.lands }); const c = document.createElement('canvas'); c.width = c.height = TILE; this.satHere.tile(c.getContext('2d'), L, i, j); return c; }
   ask(msg) { return new Promise((res) => { const id = this.rid++; this.wait.set(id, res); this.worker.postMessage({ ...msg, id }); }); }
 
   // ---------------------------------------------------------------- streaming
@@ -39,8 +47,8 @@ export class World {
     const add = (x, y, z, r, far, msgs, mat, sh) => this.items.push({ x, y, z, r, far, msgs, mat, sh, m: [], st: [] });
     this.lines.forEach((L, l) => { const n = L.p.length / 4, C = 48; for (let a = 0; a < (L.closed ? n : n - 1); a += C) { const b = Math.min(a + C, L.closed ? n : n - 1), i = Math.min(n - 1, (a + b) >> 1) * 4; add(L.p[i], L.p[i + 1], L.p[i + 2], ((b - a) * 8) / 2 + 40, L.bridgeName ? 7000 : 4200, [{ t: 'line', l, a, b }], this.gmat, !!L.bridgeName || L.br.slice(a, b + 1).some((q) => q)); } });
     const lists = new Map(), o = this.o; for (let i = 0; i < this.B.length / BS; i++) { const g = this.B[i * BS + 10], x = this.B[i * BS], z = this.B[i * BS + 2]; let k; if (g < 0) k = `c:${Math.floor(x / 700)}:${Math.floor(z / 700)}`; else { const G2 = this.grids[g], C = G2.majors ? 3 : 8; G2.toUV(x, z, o); k = `${g}:${Math.floor(Math.max(0, G2.find(G2.U, o[0])) / C)}:${Math.floor(Math.max(0, G2.find(G2.V, o[1])) / C)}`; } let e = lists.get(k); if (!e) lists.set(k, (e = [])); e.push(i); }
-    for (const [k, list] of lists) { let x = 0, z = 0, y = 0, h = 0; for (const i of list) { x += this.B[i * BS]; y += this.B[i * BS + 1]; z += this.B[i * BS + 2]; h = Math.max(h, this.B[i * BS + 6]); } x /= list.length; y /= list.length; z /= list.length; let r = 0; for (const i of list) r = Math.max(r, Math.hypot(this.B[i * BS] - x, this.B[i * BS + 2] - z) + 30); add(x, y + h / 2, z, Math.hypot(r, h / 2), k[0] === '0' ? 11000 : 5200, [{ t: 'bld', list, lod: 0 }, { t: 'bld', list, lod: 1 }], this.bmat, true); }
-    this.grids.forEach((g, gi) => { const C = g.majors ? 3 : 8; for (let j = 0; j < g.nv; j += C) for (let i = 0; i < g.nu; i += C) { const i1 = Math.min(i + C, g.nu), j1 = Math.min(j + C, g.nv), u = (g.U[i] + g.U[i1 - 1]) / 2, v = (g.V[j] + g.V[j1 - 1]) / 2; g.toWorld(u, v, o); let any = false; for (let b = j; b < j1; b++) for (let a = i; a < i1; a++) if (g.lotAt(a, b) >= 0 || g.hasH(a, b) || g.hasV(a, b)) any = true; if (any) add(o[0], g.h(u, v), o[1], 330, g.id ? 3800 : 6500, [{ t: 'ground', g: gi, c: [i, j, i1, j1] }], this.gmat, false); } });
+    for (const [k, list] of lists) { let x = 0, z = 0, y = 0, h = 0; for (const i of list) { x += this.B[i * BS]; y += this.B[i * BS + 1]; z += this.B[i * BS + 2]; h = Math.max(h, this.B[i * BS + 6]); } x /= list.length; y /= list.length; z /= list.length; let r = 0; for (const i of list) r = Math.max(r, Math.hypot(this.B[i * BS] - x, this.B[i * BS + 2] - z) + 30); add(x, y + h / 2, z, Math.hypot(r, h / 2), k[0] === '0' ? clamp(1500 + h * 62, 2000, 11000) : 4200, [{ t: 'bld', list, lod: 0 }, { t: 'bld', list, lod: 1 }], this.bmat, true); }
+    this.grids.forEach((g, gi) => { const C = g.majors ? 3 : 8; for (let j = 0; j < g.nv; j += C) for (let i = 0; i < g.nu; i += C) { const i1 = Math.min(i + C, g.nu), j1 = Math.min(j + C, g.nv), u = (g.U[i] + g.U[i1 - 1]) / 2, v = (g.V[j] + g.V[j1 - 1]) / 2; g.toWorld(u, v, o); let any = false; for (let b = j; b < j1; b++) for (let a = i; a < i1; a++) if (g.lotAt(a, b) >= 0 || g.hasH(a, b) || g.hasV(a, b)) any = true; if (any) add(o[0], g.h(u, v), o[1], 330, g.id ? 3400 : 2600, [{ t: 'ground', g: gi, c: [i, j, i1, j1] }], this.gmat, false); } });
   }
   stream(px, pz, limit = 3, reach = 1) {
     let best = [], fly = 0; for (const it of this.items) {
@@ -53,7 +61,7 @@ export class World {
     return best.length;
   }
   update(cam, dt, t) {
-    this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm, THREE.WebGLCoordinateSystem, cam.reversedDepth); this.terrain.view = 0.7 + 0.35 * this.view; this.terrain.update(cam); this.tick = (this.tick || 0) + 1; if (this.tick % 6 === 0) this.stream(cam.position.x, cam.position.z);
+    this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm, THREE.WebGLCoordinateSystem, cam.reversedDepth); this.terrain.view = 0.7 + 0.35 * this.view; this.terrain.update(cam); this.tick = (this.tick || 0) + 1; if (this.tick % 6 === 0) this.stream(cam.position.x, cam.position.z); if (this.tick % 10 === 3) this.venues.update(cam.position.x, cam.position.z);
     for (const k in this.pools) this.pools[k].update(cam.position, this.fr, 0.6 + 0.4 * this.view); this.veg.view = this.view * (this.treeK || 1); this.veg.update(cam, 1); this.ocean.position.set(cam.position.x, 0, cam.position.z); this.ocean.updateMatrixWorld(); for (const f of this.anims) f(t);
   }
 
@@ -64,9 +72,10 @@ export class World {
     this.ls = new THREE.Scene(); this.lm = new THREE.Mesh(g, m); this.lm.frustumCulled = false; this.ls.add(this.lm); this.lc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.extraLights = [];
   }
   lamps(cam) {
-    const n = G.uNight.value; G.uLamp.value.w = n; if (n < 0.02) return; const S = 460, L = G.uLamp.value, tx = S / 512; const f = new THREE.Vector3(); cam.getWorldDirection(f); L.x = Math.round((cam.position.x + f.x * 140) / tx) * tx; L.y = Math.round((cam.position.z + f.z * 140) / tx) * tx; L.z = S; let k = 0; const A = this.la.array, B = this.lb.array, put = (x, z, y, r, c, i, h) => { if (k >= this.lampCap) return; const o = k++ * 4; A[o] = x; A[o + 1] = z; A[o + 2] = y; A[o + 3] = r; B[o] = c[0] * i; B[o + 1] = c[1] * i; B[o + 2] = c[2] * i; B[o + 3] = h; };
-    for (const e of this.extraLights) put(e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
-    for (const [t, off, r] of [[PROP.LAMP, 2.1, 17], [PROP.LAMP2, 3, 22]]) { const p = this.pools[t]; if (p) p.near(L.x, L.y, S / 2 + 15, (i, d, o) => put(d[o] + Math.sin(d[o + 3]) * off * d[o + 4], d[o + 2] + Math.cos(d[o + 3]) * off * d[o + 4], d[o + 1], r * d[o + 4], [1, 0.7, 0.4], t === PROP.LAMP ? 5.5 : 6.5, 5)); }
+    const n = G.uNight.value, V = this.venues.near && this.venues.near.dist < 160; G.uLamp.value.w = n > 0.02 || V ? 1 : 0; if (n < 0.02 && !V) return; const S = 460, L = G.uLamp.value, tx = S / 512; const f = new THREE.Vector3(); cam.getWorldDirection(f); L.x = Math.round((cam.position.x + f.x * 140) / tx) * tx; L.y = Math.round((cam.position.z + f.z * 140) / tx) * tx; L.z = S; let k = 0; const A = this.la.array, B = this.lb.array, put = (x, z, y, r, c, i, h) => { if (k >= this.lampCap) return; const o = k++ * 4; A[o] = x; A[o + 1] = z; A[o + 2] = y; A[o + 3] = r; B[o] = c[0] * i; B[o + 1] = c[1] * i; B[o + 2] = c[2] * i; B[o + 3] = h; };
+    if (n > 0.02) for (const e of this.extraLights) put(e[0], e[1], e[2], e[3], e[4], e[5] * n, e[6]);
+    for (const v of this.venues.live) if (Math.hypot(v.x - L.x, v.z - L.y) < S * 0.6) for (const e of v.lamps) put(e[0], e[1], e[2], e[3], e[4], e[5] * lerp(1.6, 1, n), e[6]);
+    if (n > 0.02) for (const [t, off, r] of [[PROP.LAMP, 2.1, 17], [PROP.LAMP2, 3, 22]]) { const p = this.pools[t]; if (p) p.near(L.x, L.y, S / 2 + 15, (i, d, o) => put(d[o] + Math.sin(d[o + 3]) * off * d[o + 4], d[o + 2] + Math.cos(d[o + 3]) * off * d[o + 4], d[o + 1], r * d[o + 4], [1, 0.7, 0.4], (t === PROP.LAMP ? 5.5 : 6.5) * n, 5)); }
     this.la.clearUpdateRanges(); this.la.addUpdateRange(0, k * 4); this.la.needsUpdate = true; this.lb.clearUpdateRanges(); this.lb.addUpdateRange(0, k * 4); this.lb.needsUpdate = true; this.lg.instanceCount = k; this.r.setRenderTarget(this.lampRT); this.r.setClearColor(0, 0); this.r.clear(); this.r.render(this.ls, this.lc); this.r.setRenderTarget(null);
   }
 
@@ -92,11 +101,12 @@ export class World {
     const S = 40, seen = this._seen || (this._seen = new Set()); seen.clear(); for (let p = Math.floor((x - r) / S); p <= Math.floor((x + r) / S); p++) for (let q = Math.floor((z - r) / S); q <= Math.floor((z + r) / S); q++) { const e = this.bi.get(p * 4096 + q); if (e) for (const i of e) { if (seen.has(i)) continue; seen.add(i); const o = i * BS, B = this.B, a = B[o + 3], k = B[o + 7]; if (k === KIND.TANK || k === KIND.ROUND && 0) fn('b', B[o], B[o + 2], B[o + 4] / 2, -1, 1, 0, B[o + 1] + B[o + 6], null); else fn('b', B[o], B[o + 2], B[o + 4] / 2, B[o + 5] / 2, Math.cos(a), Math.sin(a), B[o + 1] + B[o + 6], null); } }
     for (const k in this.pools) { const pl = this.pools[k], I = pl.info; if (!I.r && !I.box) continue; pl.near(x, z, r + (I.box ? 6 : 1), (i, d, o) => { const s = d[o + 4], a = -d[o + 3]; if (I.r) fn('p', d[o], d[o + 2], I.r * s, -1, 1, 0, d[o + 1] + 6, [pl, i]); else fn('p', d[o], d[o + 2], I.box[0] * s, I.box[1] * s, Math.cos(a), Math.sin(a), d[o + 1] + 2.5, [pl, i]); }); }
     const T = this.veg.hits; if (T) for (let i = 0; i < T.length; i += 4) if (Math.abs(T[i] - x) < r && Math.abs(T[i + 2] - z) < r) fn('t', T[i], T[i + 2], 0.28 * T[i + 3], -1, 1, 0, T[i + 1] + 7, null);
+    this.venues.solids(x, z, r, fn);
     for (const c of this.cols) { const dx = c.x - x, dz = c.z - z; if (dx * dx + dz * dz > 40000) continue; const q = c.c; if (q[0] === 'box') { const X = c.x + c.cs * q[1] - c.sn * q[2], Z = c.z + c.sn * q[1] + c.cs * q[2]; fn('l', X, Z, q[3], q[4], c.cs, c.sn, 1e4, null); } else if (q[0] === 'ell') fn('l', c.x, c.z, q[1] * 0.9, q[2] * 0.9, c.cs, c.sn, 1e4, null); else fn('l', c.x + c.cs * q[0] - c.sn * q[1], c.z + c.sn * q[0] + c.cs * q[1], q[2], -1, 1, 0, 1e4, null); }
   }
   // Human-readable area name for the HUD
   place(x, z) {
-    for (const g of this.grids) { g.toUV(x, z, this.o); const [u, v] = this.o; if (g.rad(u, v) < 1.12) { if (g.id) return g.name; const d = Math.hypot(u, v * 1.12); if (v > 930) return 'Marina Beach'; if (u > 840 && v > -260) return 'Eastport Docks'; if (d < 440) return 'Downtown Rossport'; if (d < 820) return 'Midtown'; return v < -500 ? 'Northgate' : u < 0 ? 'Westbrook' : 'Harbor Heights'; } }
-    if (Math.abs(x - AIRFIELD.x) < 1200 && Math.abs(z - AIRFIELD.z) < 280) return 'Kestrel Airfield'; if (Math.abs(x - CIRCUIT.x) < 760 && Math.abs(z - CIRCUIT.z) < 420) return 'Halden Circuit'; if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.9) return 'Mirror Lake'; if (x > 1700 && x < 3200 && z > 1500) return 'Mallory Bay'; const h = this.heightAt(x, z); if (h > 330) return 'Mount Halden'; if (z < -1200 && Math.abs(x) < 2200) return 'Summit Range'; if (z < -3200) return 'North Shore'; if (x > 1400) return 'Fairhollow Farmland'; if (x < -2000 && z < 900) return 'Western Pines'; if (x < -1900) return 'Sandhook Coast'; return 'Rossport Hills';
+    for (const g of this.grids) { g.toUV(x, z, this.o); const [u, v] = this.o; if (g.rad(u, v) < 1.12) { if (g.id) return g.name; return district(u, v); } }
+    if (Math.abs(x - AIRFIELD.x) < 950 && Math.abs(z - AIRFIELD.z) < 280) return 'Kestrel Airfield'; if (Math.abs(x - CIRCUIT.x) < 420 && Math.abs(z - CIRCUIT.z) < 760) return 'Halden Circuit'; if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.9) return 'Mirror Lake'; if (Math.abs(x - 4000) < 420 && z > 1000) return 'Mallory Bay'; if (z > 2900) return 'Marina Beach'; const h = this.heightAt(x, z); if (h > 260 && x > -2500) return 'Mount Halden'; if (Math.hypot(x + 600, z + 4020) < 1500) return 'Summit Range'; if (x < -3500 && z < 300) return 'Western Pines'; if (x < -3400) return 'Sandhook Coast'; if (x > 3300 && z < -1400) return 'Fairhollow Farmland'; if (z < -2700) return 'North Shore'; return x > 3300 ? 'East Shore' : 'Kian Outskirts';
   }
 }

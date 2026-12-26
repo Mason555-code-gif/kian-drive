@@ -60,3 +60,6 @@ export class Crowd {
   }
 }
 void G;
+// A standing figure for shops: uniform colours by index.
+const UNI = [[0.03, 0.035, 0.05], [0.02, 0.22, 0.1], [0.12, 0.05, 0.03], [0.5, 0.14, 0.02]];
+export function person(k = 0) { const P = parts({ top: UNI[k % 4], leg: [0.025, 0.026, 0.032], shoe: [0.02, 0.02, 0.02], skin: SKIN[k % 4], hair: HAIR[(k * 3 + 1) % 4], coat: null, sleeve: k ? UNI[k % 4] : null }, k % 2 ? 'f' : 'm'), all = new PG(); for (const n in P) { const g = P[n], o = all.p.length / 3; all.p.push(...g.p); all.n.push(...g.n); all.c.push(...g.c); all.m.push(...g.m); all.u.push(...g.u); for (const i of g.i) all.i.push(i + o); } return all.geo(); }

@@ -1,9 +1,11 @@
 // Second half of the plan: carve roads, paint biomes, fill city blocks, place props, build the driving graph.
 import { Noise2, rng, clamp, sat, lerp, smooth, hash2 } from '../math.js';
 import { CURB } from './grid.js';
-import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
+import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, coreAt, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
 
 const n3 = new Noise2(SEED + 19), n4 = new Noise2(SEED + 41);
+// Street coordinates of a grid sampled every 40 m; the warp is smooth enough to interpolate.
+function uvField(g) { const S = 8, W = N / S + 2, F = new Float32Array(W * W * 2), o = [0, 0]; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { g.toUV(-HALF + i * S * CELL, -HALF + j * S * CELL, o); F[(j * W + i) * 2] = o[0]; F[(j * W + i) * 2 + 1] = o[1]; } return (x, z, q) => { const a = (x + HALF) / (S * CELL), b = (z + HALF) / (S * CELL), i = a | 0, j = b | 0, u = a - i, v = b - j, k = (j * W + i) * 2, m = k + W * 2; q[0] = (F[k] * (1 - u) + F[k + 2] * u) * (1 - v) + (F[m] * (1 - u) + F[m + 2] * u) * v; q[1] = (F[k + 1] * (1 - u) + F[k + 3] * u) * (1 - v) + (F[m + 1] * (1 - u) + F[m + 3] * u) * v; }; }
 export const DROP = 0.4; // terrain sits this far under road surfaces
 
 class Bag { constructor() { this.m = new Map(); } add(t, x, y, z, yaw = 0, s = 1, v = 0) { let a = this.m.get(t); if (!a) this.m.set(t, (a = [])); a.push(x, y, z, yaw, s, v); } out() { const o = {}; for (const [k, a] of this.m) o[k] = new Float32Array(a); return o; } }
@@ -15,12 +17,14 @@ export function buildPlan(progress = () => {}) {
   const o = [0, 0];
   for (const g of grids) {
     if (g.id > 0) { let s = 0, c = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { g.toWorld((a * g.uR) / 2, (b * g.vR) / 2, o); s += Math.max(5, at(o[0], o[1])); c++; } g.h0 = Math.max(6.5, s / c); }
-    const R = Math.hypot(g.uR, g.vR) + 420, m0 = g.id ? 74 : 105, m1 = g.id ? 330 : 420;
+    const R = Math.hypot(g.uR, g.vR) + 420, m0 = g.id ? 74 : 105, m1 = g.id ? 330 : 420, uv = (g.uvf = uvField(g));
     each(g.cx - R, g.cz - R, g.cx + R, g.cz + R, (x, z, h) => {
-      g.toUV(x, z, o); const r = g.rad(o[0], o[1]), d = r <= 1 ? 0 : Math.hypot(o[0], o[1]) * (1 - 1 / r);
+      uv(x, z, o); const r = g.rad(o[0], o[1]), d = r <= 1 ? 0 : Math.hypot(o[0], o[1]) * (1 - 1 / r);
       if (d > m1) return h; const w = smooth(m1, m0, d); return h < 1 && d > m0 ? lerp(h, g.h(o[0], o[1]) - DROP, w * w) : lerp(h, g.h(o[0], o[1]) - DROP, w);
     });
   }
+  // Marina Beach: wide flat sand between the ring highway and the sea
+  each(-3100, 2960, 3000, 3900, (x, z, h) => { const k = smooth(3000, 2500, Math.abs(x)), e = z + 60 * n4.at(x / 340, 4.2); return h < 0.4 ? h : lerp(h, Math.min(h, lerp(2.7, 0.9, smooth(3060, 3330, e))), smooth(2985, 3085, e) * k); });
   progress(0.5);
   const C = buildCountry(H, grids); progress(0.62);
   // ---- carve
@@ -61,7 +65,7 @@ export function buildPlan(progress = () => {}) {
   const fo = new Float32Array((N / S + 1) ** 2), fa = new Float32Array((N / S + 1) ** 2), W = N / S + 1;
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
     const x = -HALF + i * S * CELL, z = -HALF + j * S * CELL, a = Math.min(i * S, N - 5), b = Math.min(j * S, N - 5), k = b * N + a, h = H[k], sl = Math.hypot(H[k + 4] - h, H[k + 4 * N] - h) / 20;
-    let farm = Math.max(smooth(1100, 2000, x) * smooth(-2100, -1500, z) * smooth(1900, 1400, z), smooth(900, 300, Math.hypot(x + 2900, (z - 2500) * 1.1)) * 0.9);
+    let farm = Math.max(smooth(1150, 700, Math.hypot(x - 4200, z + 2200)), smooth(1000, 600, Math.hypot((x - 1500) * 0.7, z + 3500)), smooth(900, 500, Math.hypot(x + 4250, z - 2300)) * 0.9);
     farm *= smooth(0.16, 0.08, sl) * smooth(85, 55, h) * smooth(6, 10, h) * smooth(-0.55, -0.2, n4.fbm(x / 900, z / 900, 2));
     let f = smooth(-0.12, 0.34, n3.fbm(x / 560 + 3, z / 560, 4) + 0.42 * smooth(200, -2200, x) + 0.22 * smooth(-800, -2200, z) - 0.05);
     f *= smooth(5, 11, h) * smooth(455, 330, h + 40 * n4.at(x / 90, z / 90)) * smooth(0.95, 0.6, sl) * (1 - farm);
@@ -76,10 +80,10 @@ export function buildPlan(progress = () => {}) {
   for (const g of grids) {
     const R = Math.hypot(g.uR, g.vR) + 200, m0 = g.id ? 40 : 60;
     const i0 = clamp(Math.ceil((g.cx - R + HALF) / CELL), 0, N - 1), i1 = clamp(Math.floor((g.cx + R + HALF) / CELL), 0, N - 1), j0 = clamp(Math.ceil((g.cz - R + HALF) / CELL), 0, N - 1), j1 = clamp(Math.floor((g.cz + R + HALF) / CELL), 0, N - 1);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { g.toUV(-HALF + i * CELL, -HALF + j * CELL, o); const r = g.rad(o[0], o[1]), d = r <= 1 ? 0 : Math.hypot(o[0], o[1]) * (1 - 1 / r); if (d > 160) continue; const k = (j * N + i) * 4; const w = smooth(130, m0, d); bio[k + 3] = Math.max(bio[k + 3], w * 255); bio[k + 1] *= 1 - w; bio[k + 2] *= 1 - w; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { g.uvf(-HALF + i * CELL, -HALF + j * CELL, o); const r = g.rad(o[0], o[1]), d = r <= 1 ? 0 : Math.hypot(o[0], o[1]) * (1 - 1 / r); if (d > 160) continue; const k = (j * N + i) * 4; const w = smooth(130, m0, d); bio[k + 3] = Math.max(bio[k + 3], w * 255); bio[k + 1] *= 1 - w; bio[k + 2] *= 1 - w; }
   }
-  each(AIRFIELD.x - 1150, AIRFIELD.z - 260, AIRFIELD.x + 1150, AIRFIELD.z + 260, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(1150, 1080, Math.abs(x - AIRFIELD.x) + 40 * n4.at(x / 80, z / 80)) * smooth(255, 215, Math.abs(z - AIRFIELD.z) + 40 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - w; bio[k + 2] *= 1 - w; return h; });
-  each(CIRCUIT.x - 720, CIRCUIT.z - 400, CIRCUIT.x + 640, CIRCUIT.z + 400, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(1, 0.86, Math.hypot((x - CIRCUIT.x + 40) / 700, (z - CIRCUIT.z) / 390) + 0.12 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - 0.9 * w; bio[k + 2] *= 1 - w; return h; });
+  each(AIRFIELD.x - 900, AIRFIELD.z - 260, AIRFIELD.x + 900, AIRFIELD.z + 260, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(900, 840, Math.abs(x - AIRFIELD.x) + 40 * n4.at(x / 80, z / 80)) * smooth(255, 215, Math.abs(z - AIRFIELD.z) + 40 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - w; bio[k + 2] *= 1 - w; return h; });
+  each(CIRCUIT.x - 400, CIRCUIT.z - 720, CIRCUIT.x + 400, CIRCUIT.z + 640, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(1, 0.86, Math.hypot((x - CIRCUIT.x) / 390, (z - CIRCUIT.z + 40) / 700) + 0.12 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - 0.9 * w; bio[k + 2] *= 1 - w; return h; });
   progress(0.82);
 
   // ---- city blocks
@@ -97,7 +101,7 @@ export function buildPlan(progress = () => {}) {
   }
   for (let b = 0; b < 64; b++) for (let a = 0; a < 64; a++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) { const h = H[Math.min(b * 32 + j, N - 1) * N + Math.min(a * 32 + i, N - 1)]; if (h < lo) lo = h; if (h > hi) hi = h; } mm[(b * 64 + a) * 2] = lo; mm[(b * 64 + a) * 2 + 1] = hi; }
   const juncs = C.juncs.map((j) => ({ x: j.x, z: j.z, y: j.y, dir: j.dir, i: j.i }));
-  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands };
+  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined, uvf: undefined })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands };
   progress(1); return plan;
 }
 
@@ -111,28 +115,44 @@ function fillGrid(g, B, props, lands) {
   const prop = (t, u, v, yaw = 0, s = 1, vr = 0, dy = CURB) => { W(u, v); props.add(t, p[0], g.h(u, v) + dy, p[1], yaw - g.yaw(u, v), s, vr); }; // yaw: three.js Y rotation, 0 faces +v
   g.lots.forEach((l, li) => {
     const r = rng(l.seed * 7 + li + g.seed * 1000), w = l.u1 - l.u0, d = l.v1 - l.v0, cu = (l.u0 + l.u1) / 2, cv = (l.v0 + l.v1) / 2, dist = Math.hypot(cu, cv * 1.12);
-    const u0 = l.u0 + sw, u1 = l.u1 - sw, v0 = l.v0 + sw, v1 = l.v1 - sw, iw = u1 - u0, id = v1 - v0;
+    let u0 = l.u0 + sw; const u1 = l.u1 - sw, v0 = l.v0 + sw, v1 = l.v1 - sw, iw = u1 - u0, id = v1 - v0;
     const row = (vEdge, rot, depth, minW, maxW, fn) => { let u = u0; while (u < u1 - minW * 0.7) { let bw = minW + r() * (maxW - minW); if (u1 - u - bw < minW) bw = u1 - u; fn(u + bw / 2, vEdge + (rot === 0 ? -1 : 1) * (depth / 2), bw, depth, rot); u += bw; } };
+    // Buildings on all four sides; the first plot can be a convenience store that players can walk into
+    const perimeter = (dp, minW, maxW, fn, mart) => {
+      let first = mart && iw > 60; const s = first && g.vw[l.j1 + 1] !== 11 && g.vw[l.j0] === 11 ? -1 : 1, F = (u, v, bw, bd, rot) => fn(u, v, bw, bd, rot);
+      if (first) { const cw = 17, cd = 13, vm = (s > 0 ? v1 : v0) - s * cd / 2, um = u0 + cw / 2; W(um, vm); lands.push({ t: 'mart', x: p[0], y: g.h(um, vm) + CURB, z: p[1], yaw: -g.yaw(um, vm) + (s > 0 ? 0 : Math.PI), w: cw, d: cd, seed: l.seed }); const k = u0; u0 += cw + 0.6; row(s > 0 ? v1 : v0, s > 0 ? 0 : 2, dp, minW, maxW, F); u0 = k; row(s > 0 ? v0 : v1, s > 0 ? 2 : 0, dp, minW, maxW, F); }
+      else { row(v1, 0, dp, minW, maxW, F); row(v0, 2, dp, minW, maxW, F); }
+      const a = v0 + (first && s < 0 ? Math.max(dp, 14) : dp) + 0.5, b = v1 - (first && s > 0 ? Math.max(dp, 14) : dp) - 0.5; if (b - a > minW * 0.8 && iw > dp * 2 + 14) for (const e of [-1, 1]) { let v = a; while (v < b - minW * 0.7) { let bw = minW + r() * (maxW - minW); if (b - v - bw < minW) bw = b - v; F(e < 0 ? u0 + dp / 2 : u1 - dp / 2, v + bw / 2, bw, dp, e < 0 ? 1 : 3); v += bw; } }
+    };
     const trees = (n, a0, a1, b0, b1, t = PROP.TREE) => { for (let i = 0; i < n; i++) prop(t, lerp(a0, a1, r()), lerp(b0, b1, r()), r() * 6.28, 0.8 + r() * 0.5, (r() * 3) | 0); };
     switch (l.type) {
       case 'downtown': {
-        const nu = iw > 100 ? 2 + (r() < 0.35 ? 1 : 0) : iw > 70 && r() < 0.6 ? 2 : 1, nv = id > 74 && r() < 0.5 ? 2 : 1;
+        const nu = Math.max(1, Math.round(iw / (46 + r() * 26))), nv = Math.max(1, Math.round(id / (52 + r() * 34)));
         for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
-          const lw = iw / nu, ld = id / nv, c = 0.86 + r() * 0.12, x = u0 + lw * (a + 0.5), y = v0 + ld * (b + 0.5), core = 1 - sat(dist / 460);
-          let h = lerp(46, 175, Math.pow(core, 0.9)) * (0.55 + r() * 0.85); if (r() < 0.1 && core > 0.3) h *= 1.5; h = Math.min(h, 318);
-          const k = r(), kind = k < 0.5 ? KIND.GLASS : k < 0.88 ? KIND.STONE : h > 70 ? KIND.ROUND : KIND.STONE;
-          put(kind, x, y, lw * c - 3, ld * c - 3, h, nv > 1 ? (b ? 0 : 2) : r() < 0.5 ? 0 : 2, (r() * 65535) | 0, (r() * 6) | 0);
+          const lw = iw / nu, ld = id / nv, c = 0.88 + r() * 0.1, x = u0 + lw * (a + 0.5), y = v0 + ld * (b + 0.5), core = sat(coreAt(cu, cv));
+          let h = lerp(40, 190, Math.pow(core, 0.95)) * (0.5 + r() * 0.85); if (r() < 0.1 && core > 0.35) h *= 1.5; h = Math.min(h, 318);
+          const k = r(), kind = k < 0.46 ? KIND.GLASS : k < 0.86 ? KIND.STONE : h > 70 ? KIND.ROUND : KIND.STONE;
+          put(kind, x, y, lw * c - 2, ld * c - 2, h, nv > 1 ? (b === nv - 1 ? 0 : 2) : r() < 0.5 ? 0 : 2, (r() * 65535) | 0, (r() * 6) | 0);
         } break;
       }
       case 'midtown': {
-        if (r() < 0.22) { put(r() < 0.5 ? KIND.GLASS : KIND.STONE, cu, cv, iw - 8, id - 8, 28 + r() * 40, 0, (r() * 65535) | 0, (r() * 6) | 0); break; }
-        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.42 ? KIND.BRICK : k < 0.75 ? KIND.APART : KIND.STONE, u, v, bw - 0.02, bd, 13 + r() * r() * 46, rot, (r() * 65535) | 0, (r() * 6) | 0); };
-        const dp = Math.min(24, id * 0.42); row(v1, 0, dp, 18, 34, f); row(v0, 2, dp, 18, 34, f); if (id - dp * 2 > 8) trees(3, u0 + 6, u1 - 6, v0 + dp + 2, v1 - dp - 2); break;
+        if (r() < 0.15) { put(r() < 0.5 ? KIND.GLASS : KIND.STONE, cu, cv, Math.min(iw - 8, 96), Math.min(id - 8, 80), 26 + r() * 44, 0, (r() * 65535) | 0, (r() * 6) | 0); if (iw < 104 && id < 88) break; }
+        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.4 ? KIND.BRICK : k < 0.74 ? KIND.APART : KIND.STONE, u, v, bw - 0.02, bd, 13 + r() * r() * 46, rot, (r() * 65535) | 0, (r() * 6) | 0); };
+        perimeter(Math.min(22, id * 0.38), 15, 28, f, l.mart); if (id > 60) trees(6, u0 + 26, u1 - 26, v0 + 26, v1 - 26); break;
       }
       case 'lowrise': case 'village': {
-        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.62 ? KIND.SHOP : KIND.BRICK, u, v, bw - 0.02, bd, k < 0.62 ? 5 + ((r() * 2) | 0) * 3.4 : 9.5 + r() * 9, rot, (r() * 65535) | 0, (r() * 6) | 0); };
-        const dp = Math.min(17, id * 0.36); row(v1, 0, dp, 11, 20, f); row(v0, 2, dp, 11, 20, f);
-        for (let u = u0 + 5; u < u1 - 5; u += 2.9) if (id - dp * 2 > 14 && r() < 0.35) prop(PROP.PARKED, u, cv, r() < 0.5 ? 0 : Math.PI, 1, (r() * 60) | 0); break;
+        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.7 ? KIND.SHOP : KIND.BRICK, u, v, bw - 0.02, bd, k < 0.7 ? 5 + ((r() * 2.2) | 0) * 3.4 : 9.5 + r() * 9, rot, (r() * 65535) | 0, (r() * 6) | 0); };
+        const dp = Math.min(17, id * 0.36); if (big) perimeter(dp, 9, 17, f, l.mart); else { row(v1, 0, dp, 11, 20, f); row(v0, 2, dp, 11, 20, f); }
+        for (let v = v0 + dp + 6; v < v1 - dp - 5; v += 12) for (let u = u0 + 22; u < u1 - 21; u += 2.9) if (r() < 0.4) prop(PROP.PARKED, u, v, r() < 0.5 ? 0 : Math.PI, 1, (r() * 60) | 0); break;
+      }
+      // Walk-in places take the avenue side of the block; ordinary buildings fill the rest
+      case 'dealer': case 'fuel': case 'customs': {
+        const s = l.face || 1, front = s > 0 ? v1 : v0, back = s > 0 ? v0 : v1, W1 = { dealer: 58, fuel: 46, customs: 40 }[l.type], D1 = { dealer: 46, fuel: 38, customs: 30 }[l.type], vm = front - s * D1 / 2; W(cu, vm);
+        const ya = -g.yaw(cu, vm) + (s > 0 ? 0 : Math.PI); lands.push({ t: l.type, brand: l.brand, x: p[0], y: g.h(cu, vm) + CURB, z: p[1], yaw: ya, w: Math.min(W1, iw), d: D1, seed: l.seed });
+        if (!big) { trees(8, u0 + 2, u1 - 2, back + s * 2, back + s * 5); break; }
+        const f = (u, v, bw, bd, rot) => { const k = r(), c = coreAt(u, v) > 0.1; put(c ? (k < 0.5 ? KIND.STONE : KIND.GLASS) : k < 0.4 ? KIND.SHOP : k < 0.7 ? KIND.BRICK : KIND.APART, u, v, bw - 0.02, bd, c ? 24 + r() * 60 : k < 0.4 ? 8.4 : 12 + r() * r() * 34, rot, (r() * 65535) | 0, (r() * 6) | 0); };
+        const gap = (iw - W1) / 2; if (gap > 11) for (const e of [-1, 1]) f(cu + e * (W1 / 2 + gap / 2), front - s * Math.min(D1 - 6, 24) / 2, gap - 1.5, Math.min(D1 - 6, 24), s > 0 ? 0 : 2);
+        const rest = id - D1 - 6; if (rest > 13) row(back, s > 0 ? 2 : 0, Math.min(rest, 24), 15, 28, f); break;
       }
       case 'houses': {
         const f = (u, v, bw, bd, rot) => {
@@ -154,7 +174,7 @@ function fillGrid(g, B, props, lands) {
       case 'parking': { if (r() < 0.45 && big) { put(KIND.PARKING, cu, cv, iw - 6, id - 6, 13 + ((r() * 3) | 0) * 3.2, 0, (r() * 65535) | 0, 0); break; }
         for (let v = v0 + 5; v < v1 - 4; v += 15.5) for (let u = u0 + 4; u < u1 - 3; u += 2.9) for (const e of [0, 5.2]) if (r() < 0.6) prop(PROP.PARKED, u, v + e, e ? 0 : Math.PI, 1, (r() * 60) | 0); trees(6, u0, u1, v0, v0 + 1); break; }
       case 'park': case 'park1': { trees(Math.min(170, (iw * id) / 95), u0 + 3, u1 - 3, v0 + 3, v1 - 3); for (let i = 0; i < iw / 16; i++) { prop(PROP.BENCH, u0 + 8 + i * 16, cv + 3, Math.PI, 1, 0); prop(PROP.LAMP, u0 + i * 16, cv - 3, 0, 0.55, 1); } break; }
-      case 'plaza': { trees(10, u0 + 3, u1 - 3, v0 + 2, v0 + 5); trees(10, u0 + 3, u1 - 3, v1 - 5, v1 - 2); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; prop(PROP.BENCH, cu + Math.cos(a) * 13, cv + Math.sin(a) * 13, Math.PI / 2 - a, 1, 0); prop(PROP.PLANTER, cu + Math.cos(a + 0.4) * 17, cv + Math.sin(a + 0.4) * 17, 0, 1, 0); } W(cu, cv); lands.push({ t: 'fountain', x: p[0], y: g.h(cu, cv) + CURB, z: p[1], yaw: 0 }); break; }
+      case 'plaza': { trees(10, u0 + 3, u1 - 3, v0 + 2, v0 + 5); trees(10, u0 + 3, u1 - 3, v1 - 5, v1 - 2); trees(12, u0 + 3, u0 + 8, v0 + 8, v1 - 8); trees(12, u1 - 8, u1 - 3, v0 + 8, v1 - 8); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; prop(PROP.BENCH, cu + Math.cos(a) * 13, cv + Math.sin(a) * 13, Math.PI / 2 - a, 1, 0); prop(PROP.PLANTER, cu + Math.cos(a + 0.4) * 17, cv + Math.sin(a + 0.4) * 17, 0, 1, 0); } W(cu, cv); lands.push({ t: 'fountain', x: p[0], y: g.h(cu, cv) + CURB, z: p[1], yaw: 0 }); break; }
       case 'beach': { for (let u = u0 + 3; u < u1; u += 9) { prop(PROP.PALM, u, v1 - 2, r() * 6, 0.85 + r() * 0.4, 0); prop(PROP.PALM, u + 4, v0 + 2, r() * 6, 0.85 + r() * 0.4, 0); } const f = (u, v, bw, bd, rot) => { if (r() < 0.55) put(KIND.APART, u, v, bw - 5, bd, 14 + r() * 32, rot, (r() * 65535) | 0, 6 + ((r() * 2) | 0)); else put(KIND.SHOP, u, v, bw - 3, 11, 5, rot, (r() * 65535) | 0, (r() * 6) | 0); }; row(v0 + 8, 2, Math.min(26, id * 0.45), 28, 44, f); break; }
       case 'stadium': { W(cu, cv); lands.push({ t: 'stadium', x: p[0], y: g.h(cu, cv) + CURB, z: p[1], yaw: -g.yaw(cu, cv), w: iw - 16, d: id - 16 }); trees(40, u0, u1, v0, v0 + 5); trees(40, u0, u1, v1 - 5, v1); break; }
     }
@@ -162,20 +182,21 @@ function fillGrid(g, B, props, lands) {
   // Street furniture, following every surviving road segment
   g.sig = new Uint8Array(g.nu * g.nv);
   const deg = (i, j) => g.hasH(i, j) + g.hasH(i - 1, j) + g.hasV(i, j) + g.hasV(i, j - 1);
-  for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) if (big && deg(i, j) >= 3 && (g.uw[i] === 11 || g.vw[j] === 11 || Math.hypot(g.U[i], g.V[j]) < 520)) g.sig[j * g.nu + i] = 1;
+  for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) if (big && deg(i, j) >= 3 && (g.uw[i] === 11 || g.vw[j] === 11 || coreAt(g.U[i], g.V[j]) > 0.02)) g.sig[j * g.nu + i] = 1;
   for (const ga of g.gates || []) if (big) g.sig[ga[1] * g.nu + ga[0]] = 1;
   const r = rng(g.seed + 99);
+  const type0 = (ax, i, j) => { const q = g.lotAt(i, j); return q >= 0 ? g.lots[q].type : 'houses'; };
   const edge = (ax, i, j) => {
     const hw = ax ? g.uw[i] : g.vw[j], A = ax ? g.V[j] : g.U[i], Z = ax ? g.V[j + 1] : g.U[i + 1], cA = ax ? g.vw[j] : g.uw[i], cZ = ax ? g.vw[j + 1] : g.uw[i + 1], c = ax ? g.U[i] : g.V[j];
     const s0 = A + cA + 9, s1 = Z - cZ - 9, at = (s, l) => (ax ? [c + l, s] : [s, c + l]), base = ax ? Math.PI / 2 : 0;
-    const dist = Math.hypot(ax ? c : (A + Z) / 2, ax ? (A + Z) / 2 : c), beach = big && (ax ? (A + Z) / 2 : c) > 900, res = !big || dist > 1050;
+    const dist = Math.hypot(ax ? c : (A + Z) / 2, ax ? (A + Z) / 2 : c), beach = big && (ax ? (A + Z) / 2 : c) > 2380, res = !big || (type0(ax, i, j) === 'houses');
     const sides = [[-1, ax ? g.lotAt(i - 1, j) : g.lotAt(i, j - 1)], [1, g.lotAt(i, j)]], face = (sd) => (ax ? (sd > 0 ? -Math.PI / 2 : Math.PI / 2) : sd > 0 ? Math.PI : 0);
     for (const [sd, lot] of sides) {
       const has = lot >= 0, n = Math.max(1, Math.round((s1 - s0) / 31));
       for (let k = 0; k <= n; k++) { if (hw < 11 && (k & 1) === (sd > 0 ? 1 : 0)) continue; const q = at(lerp(s0, s1, k / n), sd * (hw + 0.7)); prop(hw === 11 ? PROP.LAMP2 : PROP.LAMP, q[0], q[1], face(sd), 1, 0, has ? CURB : 0); }
       if (!has) continue;
-      const type = g.lots[lot].type;
-      if (type !== 'industrial') for (let s = s0 + 7; s < s1 - 4; s += 13 + (res ? 6 : 0)) if (r() < (res ? 0.5 : 0.8)) { const q = at(s, sd * (hw + 1.7)); prop(beach ? PROP.PALM : PROP.TREE, q[0], q[1], r() * 6, beach ? 0.9 + r() * 0.3 : 0.55 + r() * 0.25, beach ? 0 : dist < 700 ? 0 : (r() * 3) | 0); }
+      const type = g.lots[lot].type; if (!ax && g.lots[lot].face === -sd && (type === 'dealer' || type === 'fuel' || type === 'customs')) continue; // keep forecourts open to the road
+      if (type !== 'industrial') for (let s = s0 + 7; s < s1 - 4; s += 13 + (res ? 6 : 0)) if (r() < (res ? 0.5 : 0.8)) { const q = at(s, sd * (hw + 1.7)); prop(beach ? PROP.PALM : PROP.TREE, q[0], q[1], r() * 6, beach ? 0.9 + r() * 0.3 : 0.55 + r() * 0.25, beach ? 0 : dist < 1000 ? 0 : (r() * 3) | 0); }
       if (r() < 0.5) { const q = at(s0 - 2, sd * (hw + 0.8)); prop(PROP.HYDRANT, q[0], q[1], 0, 1, 0); }
       if (!res) { for (let k = 0; k < 2; k++) { const q = at(lerp(s0, s1, r()), sd * (hw + 1.2)); prop(PROP.BIN, q[0], q[1], face(sd), 1, 0); } if (r() < 0.25) { const q = at(lerp(s0, s1, 0.35 + r() * 0.3), sd * (hw + 2.4)); prop(PROP.SHELTER, q[0], q[1], face(sd), 1, 0); } }
       if (hw >= 7) for (let s = s0 + 4; s < s1 - 4; s += 6.6) if (r() < (res ? 0.22 : 0.45)) { const q = at(s, sd * (hw - 1.15)); prop(PROP.PARKED, q[0], q[1], (ax ? 0 : Math.PI / 2) + (sd > 0 === !!ax ? 0 : Math.PI), 1, (r() * 60) | 0, 0); }
@@ -209,22 +230,24 @@ function fillCountry(C, H, bio, B, props, lands, grids) {
   }
   const put = (kind, x, z, w, d, h, a, style = 0) => B.push(x, hAt(x, z) + 0.05, z, a, w, d, h, kind, style, (r() * 65535) | 0, -1);
   // Farmsteads and bales
-  let made = 0; for (let k = 0; k < 900 && made < 46; k++) { const x = lerp(-3600, 4000, r()), z = lerp(-2000, 3200, r()); if (bAt(x, z, 2) < 170 || !free(x, z, 26) || bAt(x, z, 0) > 250 && r() < 0.6) continue; const a = r() * 6.28, c = Math.cos(a), s = Math.sin(a); if (Math.abs(hAt(x + 14, z) - hAt(x - 14, z)) > 2.4) continue; made++;
+  let made = 0; for (let k = 0; k < 900 && made < 46; k++) { const x = lerp(-4700, 4700, r()), z = lerp(-4300, 3200, r()); if (bAt(x, z, 2) < 170 || !free(x, z, 26) || bAt(x, z, 0) > 250 && r() < 0.6) continue; const a = r() * 6.28, c = Math.cos(a), s = Math.sin(a); if (Math.abs(hAt(x + 14, z) - hAt(x - 14, z)) > 2.4) continue; made++;
     put(KIND.BARN, x, z, 15, 22, 7, a, made % 3); put(KIND.HOUSE, x + c * 26, z + s * 26, 11, 9, 6.2, a, made % 6); put(KIND.TANK, x - s * 17 + c * 4, z + c * 17 + s * 4, 5, 5, 12, a, 3); if (r() < 0.5) put(KIND.TANK, x - s * 17 - c * 3, z + c * 17 - s * 3, 5, 5, 12, a, 3);
     for (let q = 0; q < 6; q++) { const bx = x + (r() - 0.5) * 130, bz = z + (r() - 0.5) * 130; if (free(bx, bz, 3)) props.add(PROP.TREE, bx, hAt(bx, bz) - 0.1, bz, r() * 6, 0.9 + r() * 0.5, (r() * 2) | 0); } }
-  for (let k = 0; k < 5000; k++) { const x = lerp(-3600, 4300, r()), z = lerp(-2100, 3200, r()); if (bAt(x, z, 2) < 200 || !free(x, z, 6)) continue; if (hash2(Math.floor(x / 190), Math.floor(z / 150), 3) > 0.3) continue; props.add(PROP.BALE, x, hAt(x, z), z, r() * 6, 1, 0); }
+  for (let k = 0; k < 5000; k++) { const x = lerp(-4700, 4700, r()), z = lerp(-4300, 3200, r()); if (bAt(x, z, 2) < 200 || !free(x, z, 6)) continue; if (hash2(Math.floor(x / 190), Math.floor(z / 150), 3) > 0.3) continue; props.add(PROP.BALE, x, hAt(x, z), z, r() * 6, 1, 0); }
   // Wind farm on the west hills
-  let t = 0; for (let k = 0; k < 600 && t < 17; k++) { const x = lerp(-3700, -2100, r()), z = lerp(-500, 500, r()); if (!free(x, z, 30) || hAt(x, z) < 50) continue; let ok = true; const T = props.m.get(PROP.TURBINE) || []; for (let i = 0; i < T.length; i += 6) if (Math.hypot(T[i] - x, T[i + 2] - z) < 210) ok = false; if (!ok) continue; props.add(PROP.TURBINE, x, hAt(x, z) - 1, z, 0.6, 1, r() * 6); t++; }
+  let t = 0; for (let k = 0; k < 600 && t < 17; k++) { const x = lerp(-4600, -3900, r()), z = lerp(-1900, 300, r()); if (!free(x, z, 30) || hAt(x, z) < 50) continue; let ok = true; const T = props.m.get(PROP.TURBINE) || []; for (let i = 0; i < T.length; i += 6) if (Math.hypot(T[i] - x, T[i + 2] - z) < 210) ok = false; if (!ok) continue; props.add(PROP.TURBINE, x, hAt(x, z) - 1, z, 0.6, 1, r() * 6); t++; }
   // Rocks on slopes and shores
   for (let k = 0; k < 9000; k++) { const x = lerp(-4600, 4600, r()), z = lerp(-4600, 3900, r()), h = hAt(x, z); if (h < 0.4) continue; const sl = Math.abs(hAt(x + 10, z) - hAt(x - 10, z)) + Math.abs(hAt(x, z + 10) - hAt(x, z - 10)); if ((sl > 11 || (h < 3.2 && r() < 0.18)) && free(x, z, 4)) props.add(PROP.ROCK, x, h - 0.4, z, r() * 6, 0.6 + r() * r() * 3.4, 0); }
   // Airfield
-  const A = AIRFIELD; for (let i = 0; i < 5; i++) put(KIND.HANGAR, A.x - 420 + i * 72, A.z + 172, 48, 34, 12, Math.PI, i % 3); lands.push({ t: 'tower', x: A.x + 40, y: 34, z: A.z + 172, yaw: 0 });
+  const A = AIRFIELD; for (let i = 0; i < 5; i++) put(KIND.HANGAR, A.x - 300 + i * 72, A.z + 172, 48, 34, 12, Math.PI, i % 3); lands.push({ t: 'tower', x: A.x + 130, y: 34, z: A.z + 172, yaw: 0 });
   // Circuit grandstand + pits
-  lands.push({ t: 'grandstand', x: CIRCUIT.x + 60, y: 17, z: CIRCUIT.z - 284, yaw: 0 }); lands.push({ t: 'pits', x: CIRCUIT.x + 40, y: 17, z: CIRCUIT.z - 226, yaw: Math.PI }); lands.push({ t: 'gantry', x: CIRCUIT.x + 100, y: 17, z: CIRCUIT.z - 259, yaw: 0 });
+  lands.push({ t: 'grandstand', x: CIRCUIT.x + 284, y: 17, z: CIRCUIT.z + 60, yaw: -Math.PI / 2 }); lands.push({ t: 'pits', x: CIRCUIT.x + 226, y: 17, z: CIRCUIT.z + 40, yaw: Math.PI / 2 }); lands.push({ t: 'gantry', x: CIRCUIT.x + 259, y: 17, z: CIRCUIT.z + 100, yaw: Math.PI / 2 });
   // Lighthouse on the north-west cape, observatory on the summit, pier wheel at the beach
   let best = [0, 0, -1]; for (let k = 0; k < 4000; k++) { const x = lerp(-4900, -2600, r()), z = lerp(-4600, -2600, r()), h = hAt(x, z); if (h > 3 && h < 40 && hAt(x - 70, z - 70) < 0) { const s = -x - z; if (s > best[2]) best = [x, z, s]; } } if (best[2] > 0) lands.push({ t: 'lighthouse', x: best[0], y: hAt(best[0], best[1]), z: best[1], yaw: 0 });
-  let top = [0, 0, 0]; for (let k = 0; k < 20000; k++) { const x = lerp(-900, 1900, r()), z = lerp(-3600, -1300, r()), h = hAt(x, z); if (h > top[2]) top = [x, z, h]; } lands.push({ t: 'mast', x: top[0], y: top[2], z: top[1], yaw: 0 });
-  const g = grids[0], q = [0, 0]; let zv = g.vR; g.toWorld(-150, zv + 90, q); lands.push({ t: 'wheel', x: q[0], y: hAt(q[0], q[1]), z: q[1], yaw: 0.2 });
+  let top = [0, 0, 0]; for (let k = 0; k < 20000; k++) { const x = lerp(-1900, 700, r()), z = lerp(-4500, -3200, r()), h = hAt(x, z); if (h > top[2]) top = [x, z, h]; } lands.push({ t: 'mast', x: top[0], y: top[2], z: top[1], yaw: 0 });
+  // Palms and parasols along Marina Beach
+  for (let k = 0; k < 900; k++) { const x = lerp(-2500, 2500, r()), z = lerp(3070, 3330, r()), h = hAt(x, z); if (h < 1.2 || h > 3.1 || !free(x, z, 5)) continue; if (z < 3170) props.add(PROP.PALM, x, h - 0.1, z, r() * 6, 0.8 + r() * 0.4, 0); else if (r() < 0.8) props.add(PROP.UMBRELLA, x, h, z, r() * 6, 1, (r() * 8) | 0); }
+  const g = grids[0], q = [0, 0]; let zv = g.vR; g.toWorld(-150, zv + 345, q); lands.push({ t: 'wheel', x: q[0], y: hAt(q[0], q[1]), z: q[1], yaw: 0.2 });
   const f0 = C.frees[0]; lands.push({ t: 'lookout', x: f0.x, y: f0.y, z: f0.z, yaw: 0 });
 }
 

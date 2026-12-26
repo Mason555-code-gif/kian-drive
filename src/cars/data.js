@@ -1,3 +1,7 @@
+// Manufacturer -> cars sold at that brand's dealership
+export const BRAND_CARS = { porsche: ['gt3rs', 'taycan'], nissan: ['r34', 'r35'], mclaren: ['w1', 'mc750s', 'p1', 'senna'], tesla: ['roadster'], maxus: ['mifa9'], ferrari: ['sf90', 'f40'], lamborghini: ['revuelto', 'sto'], bugatti: ['chiron'], koenigsegg: ['jesko'], toyota: ['supra'], mazda: ['rx7'], honda: ['typer'], subaru: ['sti'], bmw: ['m4'], mercedes: ['g63'], audi: ['rs6'], volkswagen: ['gti'], ford: ['gt500'], chevrolet: ['c8'], dodge: ['hellcat'] };
+export const DEALER_CUT = 0.08; // price reduction for buying at the dealership itself
+export const dealerPrice = (id) => Math.round((STATS[id].price * (1 - DEALER_CUT)) / 100) * 100;
 // Published performance figures used by the simulation and the dealership.
 // ps, nm, idle, redline, gears, drive, kg, top km/h, t 0-100 s, front weight share, engine character, price in $RS
 const D = {

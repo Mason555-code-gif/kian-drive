@@ -1,4 +1,4 @@
-/* Rossport Drive interface. Drawn from road furniture: guide-sign green, reflective white, asphalt greys, cone orange for warnings. */
+/* Kian Drive interface. Drawn from road furniture: guide-sign green, reflective white, asphalt greys, cone orange for warnings. */
 :root{color-scheme:dark;--asphalt:#17191b;--panel:rgba(23,25,27,.86);--panel2:#212427;--line:rgba(255,255,255,.13);--ink:#f4f3ee;--dim:#b4b8b8;--green:#006b4f;--green2:#00855f;--cone:#ff7a2e;--stop:#d3362b;--r:10px;--font:'Overpass','Highway Gothic','Segoe UI',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--asphalt);color:var(--ink);font:500 15px/1.4 var(--font);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -69,8 +69,8 @@ kbd{display:inline-block;min-width:1.75em;padding:.16em .45em .06em;border:1.5px
 .dock .mini{background:var(--panel);min-height:44px;padding:11px 16px 8px 18px;font-weight:700;border-radius:10px 0 0 10px;display:flex;gap:10px}
 .dock .mini:hover{background:#2c3033}
 .dock kbd{opacity:.85}
-.radar{position:absolute;left:20px;bottom:20px;width:clamp(170px,19vw,252px)}
-.radar canvas{display:block;width:100%;aspect-ratio:1.25;border-radius:14px;box-shadow:0 0 0 3px rgba(23,25,27,.9),0 0 0 4.5px rgba(255,255,255,.75),0 8px 24px rgba(0,0,0,.35);background:#30383a}
+.radar{position:absolute;left:20px;bottom:20px;width:clamp(180px,20vw,270px);padding:0;background:none;text-align:left;color:inherit;cursor:pointer;border-radius:14px}
+.radar canvas{display:block;width:100%;aspect-ratio:1.25;border-radius:14px;box-shadow:0 0 0 3px rgba(23,25,27,.9),0 0 0 4.5px rgba(255,255,255,.75),0 8px 24px rgba(0,0,0,.35);background:#17415a}
 .radar p{margin-top:11px;font-weight:800;font-size:15px;text-shadow:0 1px 5px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gauge{position:absolute;right:14px;bottom:8px;width:clamp(210px,21vw,290px)}
 .gauge canvas{display:block;width:100%;aspect-ratio:1.16}
@@ -211,3 +211,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 }
 @media (max-height:640px){.info h3{font-size:22px}.spec{margin:12px 0;gap:8px 14px}.dock .cars{min-height:56px;padding-block:14px 10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.dealer{padding:16px;border-bottom:1px solid var(--line)}.dealer b{font-size:19px;font-weight:900}.dealer p{color:var(--dim);font-size:14px;font-weight:600;margin:4px 0 12px}.price s{color:var(--dim);margin-left:4px}
+#map .zoom{position:absolute;left:22px;top:50%;transform:translateY(-50%);display:grid;gap:8px}#map .zoom .btn{width:48px;min-height:48px;padding:6px 0 2px;font-size:22px;background:var(--panel);box-shadow:none}#map .zoom .btn:last-child{font-size:15px;padding-top:7px}#map .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#map .places{max-height:min(38vh,320px);overflow:auto}#map .tabsm{border-bottom:1px solid var(--line);padding-bottom:11px}
+@media (max-width:760px){#map .places{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#map .places>*{flex:none}#map .zoom{top:30%;left:12px}}

@@ -3,10 +3,16 @@ import { Noise2, rng, clamp, sat, lerp, smooth, hash2 } from '../math.js';
 import { Grid, RC } from './grid.js';
 
 export const WORLD = 10240, HALF = 5120, N = 2048, CELL = 5, SEED = 20417;
-export const LAKE = { x: -1650, z: -820, rx: 520, rz: 360, y: 38 };
-export const BAY = { x: 2330, z0: 1950, z1: 5200, r: 520 };
-export const CIRCUIT = { x: 2850, z: 760 };
-export const AIRFIELD = { x: 2350, z: -1700, hx: 1050, hz: 190 };
+export const LAKE = { x: -2650, z: -3720, rx: 400, rz: 270, y: 30 };
+export const BAY = { x: 4010, z0: 1330, z1: 5200, r: 215 };
+export const CIRCUIT = { x: 4240, z: -640 }; // long axis runs north to south
+export const AIRFIELD = { x: 2450, z: -3640, hx: 800, hz: 190 };
+export const CITY = { U: 3500, V: 2800 };
+// Skyline clusters: centre (u,v), radius, relative height
+export const HUBS = [[0, 0, 820, 1], [2150, -1250, 480, 0.62], [-2150, 1080, 460, 0.58], [1450, 1650, 340, 0.42], [-1700, -1450, 330, 0.4]];
+export const coreAt = (u, v) => { let m = 0; for (const [a, b, r, k] of HUBS) m = Math.max(m, k * (1 - Math.hypot(u - a, v - b) / r)); return m; };
+// Dealerships: brand -> preferred spot in the street grid
+export const DEALERS = { porsche: [420, -330], toyota: [-430, -330], nissan: [-430, 440], maxus: [430, 440], tesla: [900, 60], bmw: [-900, 60], mercedes: [60, -900], ferrari: [60, 900], lamborghini: [900, 880], mclaren: [-900, 880], audi: [900, -880], volkswagen: [-900, -880], honda: [1550, -420], mazda: [-1500, -420], subaru: [-1550, 900], ford: [1550, 520], chevrolet: [1850, -1050], dodge: [-1950, -1150], bugatti: [2250, -1500], koenigsegg: [-2250, 1350] };
 
 // class: half width, lanes per direction, lane width, median half width, shader type, speed limit (m/s)
 export const RC_HWY = 3, RC_RURAL = 4, RC_TRACK = 5, RC_RUNWAY = 6, RC_LINK = 7, RC_STREET = 1, RC_AVENUE = 2, RC_LANE = 8;
@@ -22,18 +28,17 @@ export const KIND = { GLASS: 0, STONE: 1, BRICK: 2, APART: 3, SHOP: 4, WARE: 5, 
 const n1 = new Noise2(SEED), n2 = new Noise2(SEED + 7), n3 = new Noise2(SEED + 19);
 
 function lowHeight(x, z) {
-  const sx = Math.abs(x / 4650), sz = Math.abs((z + 380) / 4230);
-  const r = Math.pow(Math.pow(sx, 2.6) + Math.pow(sz, 2.6), 1 / 2.6) + 0.15 * n1.fbm(x / 1700 + 2.7, z / 1700, 4) + 0.012 * n2.at(x / 160, z / 160) - 0.03;
+  const sx = Math.abs(x / 4820), sz = Math.abs((z + 550) / 3950);
+  const r = Math.pow(Math.pow(sx, 3.2) + Math.pow(sz, 3.2), 1 / 3.2) + 0.15 * n1.fbm(x / 1500 + 2.7, z / 1500, 4) + 0.012 * n2.at(x / 160, z / 160) - 0.02;
   if (r > 1) return Math.max(-60, 2.2 - (r - 1) * 230);
-  const inl = smooth(1.0, 0.8, r), cliff = smooth(1.0, 0.93, r);
-  const d1 = Math.hypot(x - 500, (z + 2450) * 1.05) / 2350, d2 = Math.hypot(x + 2750, (z + 2500) * 0.9) / 1750;
+  const inl = smooth(1.0, 0.86, r), cliff = smooth(1.0, 0.95, r);
+  const d1 = Math.hypot(x + 600, (z + 4020) * 1.1) / 1320, d2 = Math.hypot((x + 4350) * 1.1, z + 900) / 1150;
   const w1 = smooth(1, 0.12, d1), w2 = smooth(1, 0.1, d2);
-  const rid = n1.ridged(x / 1650 + 3.1, z / 1650, 6);
-  const mt = Math.pow(rid, 1.25) * 760 * w1 + Math.pow(n2.ridged(x / 1150, z / 1150 + 7, 5), 1.2) * 400 * w2 + 70 * w1 + 50 * w2;
-  const west = smooth(900, -2600, x) * (1 - w1 * 0.7);
+  const rid = n1.ridged(x / 1300 + 3.1, z / 1300, 6);
+  const mt = Math.pow(rid, 1.2) * 640 * w1 + Math.pow(n2.ridged(x / 1000, z / 1000 + 7, 5), 1.2) * 330 * w2 + 80 * w1 + 40 * w2;
   const f = n1.fbm(x / 820 + 9, z / 820, 5) * 0.5 + 0.5;
-  const hills = Math.pow(sat(f * 1.25), 1.7) * (34 + 120 * west);
-  return 2.2 + 3.2 * cliff + inl * (9 + hills) + mt * lerp(inl, cliff, 0.55);
+  const hills = Math.pow(sat(f * 1.25), 1.7) * (30 + 60 * smooth(-2600, -3600, z));
+  return 2.2 + 3.2 * cliff + inl * (9 + hills) + mt * lerp(inl, cliff, 0.6);
 }
 
 const BLEND = (d, w) => 1 - smooth(0, w, d);
@@ -43,39 +48,42 @@ const capsule = (x, z, ax, az, bx, bz) => {
 
 function makeGrids() {
   const out = [];
-  const lines = (r, half, a, b) => { const L = [0]; let p = 0; while (p < half) { const g = lerp(a, b, sat(p / half)) * (0.88 + r() * 0.24); p += g; L.push(p); } p = 0; const M = []; while (p > -half) { const g = lerp(a, b, sat(-p / half)) * (0.88 + r() * 0.24); p -= g; M.unshift(p); } return M.concat(L); };
+  const lines = (r, half, a, b) => { const L = [0]; let p = 0; while (p < half) { const g = lerp(a, b, sat(p / half)) * (0.86 + r() * 0.28); p += g; L.push(p); } p = 0; const M = []; while (p > -half) { const g = lerp(a, b, sat(-p / half)) * (0.86 + r() * 0.28); p -= g; M.unshift(p); } return M.concat(L); };
   const r = rng(77);
   const mk = (o) => {
-    const maj = (A, k, off) => A.map((_, i) => (o.majors ? ((i + off) % k === 0 ? 11 : 7) : 5.5));
-    o.uw = maj(o.U, 3, 1); o.vw = maj(o.V, 4, 2);
+    const maj = (A, k) => { const z = A.indexOf(0); return A.map((_, i) => (o.majors ? ((i - z) % k === 0 ? 11 : 7) : 5.5)); };
+    o.uw = maj(o.U, 3); o.vw = maj(o.V, 4);
     const g = new Grid(o), used = g.lot;
     const lotOf = (i0, j0, i1, j1, type) => {
       const id = g.lots.length, l = { i0, j0, i1, j1, type, u0: g.U[i0] + g.uw[i0], u1: g.U[i1 + 1] - g.uw[i1 + 1], v0: g.V[j0] + g.vw[j0], v1: g.V[j1 + 1] - g.vw[j1 + 1], rc: o.majors ? RC : 4, seed: (hash2(i0, j0, o.seed) * 1e6) | 0 };
-      g.lots.push(l); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) used[j * g.bw + i] = id;
+      g.lots.push(l); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) used[j * g.bw + i] = id; return l;
     };
     for (const m of o.merge || []) lotOf(...m);
+    const inside = (i, j) => i < g.bw && j < g.bh && used[j * g.bw + i] < 0 && g.rad((g.U[i] + g.U[i + 1]) / 2, (g.V[j] + g.V[j + 1]) / 2) <= 0.985;
     for (let j = 0; j < g.bh; j++) for (let i = 0; i < g.bw; i++) {
-      if (used[j * g.bw + i] >= 0) continue;
-      const u = (g.U[i] + g.U[i + 1]) / 2, v = (g.V[j] + g.V[j + 1]) / 2;
-      if (g.rad(u, v) > 0.985) continue;
-      lotOf(i, j, i, j, o.zone(u, v, hash2(i, j, o.seed + 3)));
+      if (!inside(i, j)) continue; let i1 = i, j1 = j;
+      // Irregular superblocks: some side streets simply stop
+      if (o.majors) { const q = hash2(i, j, o.seed + 11); if (q < 0.17 && g.uw[i + 1] === 7 && inside(i + 1, j)) i1 = i + 1; else if (q > 0.83 && g.vw[j + 1] === 7 && inside(i, j + 1)) j1 = j + 1; }
+      const u = (g.U[i] + g.U[i1 + 1]) / 2, v = (g.V[j] + g.V[j1 + 1]) / 2; lotOf(i, j, i1, j1, o.zone(u, v, hash2(i, j, o.seed + 3), g.rad(u, v)));
     }
+    if (o.majors) venues(g); else { let b = null, bd = 1e9; for (const l of g.lots) { const d = Math.hypot(l.u0 + l.u1, l.v0 + l.v1); if (d < bd && l.type !== 'industrial') { bd = d; b = l; } } if (b) { b.type = 'fuel'; b.face = 1; } }
     out.push(g); return g;
   };
-  const U = lines(r, 1560, 128, 176), V = lines(r, 1180, 92, 128);
+  const U = lines(r, CITY.U, 122, 172), V = lines(r, CITY.V, 96, 132);
   const near = (A, x) => { let b = 0; A.forEach((a, i) => { if (Math.abs(a - x) < Math.abs(A[b] - x)) b = i; }); return b; };
-  const pi = near(U, -640), pj = near(V, -430);
+  const major = (A, x, k) => { const z = A.indexOf(0); let b = z; A.forEach((a, i) => { if ((i - z) % k === 0 && Math.abs(a - x) < Math.abs(A[b] - x)) b = i; }); return b; };
+  const zi = U.indexOf(0), zj = V.indexOf(0), pi = major(U, -1150, 3), pj = major(V, -900, 4), si = major(U, 1500, 3), sj = major(V, -1900, 4), qi = major(U, 2600, 3), qj = major(V, -250, 4), wi = major(U, -2700, 3), wj = major(V, 0, 4);
   mk({
-    id: 0, name: 'Rossport', cx: -260, cz: 2060, ang: 0.09, U, V, seed: 5, majors: true, warpAmp: 120, warpIn: 520, h0: 11.5, gu: 0.0012, gv: -0.0042, amp: 2.4,
-    merge: [[pi, pj, pi + 2, pj + 3, 'park'], [near(U, 700), near(V, 480), near(U, 700) + 1, near(V, 480) + 1, 'stadium'], [near(U, -60), near(V, 90), near(U, -60), near(V, 90), 'plaza']],
-    zone: (u, v, h) => {
-      const d = Math.hypot(u, v * 1.12);
-      if (v > 930 && u < 900) return h < 0.75 ? 'beach' : 'park1';
-      if (u > 840 && v > -260) return h < 0.85 ? 'industrial' : 'parking';
-      if (d < 440) return h < 0.04 ? 'plaza' : 'downtown';
-      if (d < 820) return h < 0.05 ? 'parking' : h < 0.1 ? 'park1' : 'midtown';
-      if (d < 1080) return h < 0.07 ? 'park1' : h < 0.55 ? 'lowrise' : 'midtown';
-      return h < 0.05 ? 'park1' : h < 0.16 ? 'lowrise' : 'houses';
+    id: 0, name: 'Kian', cx: 0, cz: 0, ang: 0.05, U, V, seed: 5, majors: true, warpAmp: 175, warpIn: 700, h0: 17, gu: 0.0009, gv: -0.0031, amp: 2.4,
+    merge: [[pi, pj, pi + 2, pj + 3, 'park'], [si, sj, si + 1, sj + 1, 'stadium'], [zi, zj, zi, zj, 'plaza'], [qi, qj, qi + 2, qj + 1, 'park'], [wi, wj, wi + 1, wj + 1, 'park'], [major(U, -400, 3) + 1, major(V, 1700, 4), major(U, -400, 3) + 2, major(V, 1700, 4) + 1, 'park']],
+    zone: (u, v, h, rad) => {
+      const c = coreAt(u, v), d = Math.hypot(u, v * 1.12);
+      if (v > 2440 && Math.abs(u) < 2500) return h < 0.85 ? 'beach' : 'park1';
+      if (u > 2250 && v > 650) return h < 0.78 ? 'industrial' : h < 0.88 ? 'parking' : 'lowrise';
+      if (c > 0.1) return h < 0.03 ? 'plaza' : h < 0.06 ? 'parking' : 'downtown';
+      if (d < 1500 || c > 0) return h < 0.04 ? 'parking' : h < 0.08 ? 'park1' : h < 0.7 ? 'midtown' : 'lowrise';
+      if (rad < 0.8) return h < 0.06 ? 'park1' : h < 0.4 ? 'midtown' : h < 0.8 ? 'lowrise' : 'houses';
+      return h < 0.05 ? 'park1' : h < 0.14 ? 'midtown' : h < 0.38 ? 'lowrise' : 'houses';
     },
   });
   const vill = (id, name, cx, cz, ang, nu, nv, h0, seed, zone) => {
@@ -83,11 +91,23 @@ function makeGrids() {
     const g = mk({ id, name, cx, cz, ang, U: lines(rr, hu, 92, 100), V: lines(rr, hv, 78, 86), seed, majors: false, warpAmp: 0, h0, gu: 0, gv: 0, amp: 0, zone: zone || ((u, v, h) => (Math.abs(v) < 50 && Math.abs(u) < 110 ? (h < 0.8 ? 'village' : 'park1') : h < 0.1 ? 'park1' : 'houses')) });
     return g;
   };
-  vill(1, 'Fairhollow', 3080, -640, 0.2, 4, 4, 24, 31);
-  vill(2, 'Port Mallory', 3560, 2360, -0.12, 4, 6, 7, 37, (u, v, h) => (u < -120 ? 'industrial' : Math.abs(v) < 60 ? 'village' : h < 0.1 ? 'park1' : 'houses'));
-  vill(3, 'Sandhook', -3820, 1500, 0.35, 4, 5, 9, 41, (u, v, h) => (Math.abs(v) < 60 ? 'village' : h < 0.12 ? 'park1' : 'houses'));
-  vill(4, 'Pinecrest', -2560, -1960, -0.25, 3, 4, 150, 53);
-  return out;
+  vill(1, 'Fairhollow', 4180, -2280, 0.2, 4, 4, 24, 31);
+  vill(2, 'Port Mallory', 4440, 1700, -0.06, 3, 6, 7, 37, (u, v, h) => (u < -60 ? 'industrial' : Math.abs(v) < 60 ? 'village' : h < 0.1 ? 'park1' : 'houses'));
+  vill(3, 'Sandhook', -4270, 1560, 0.2, 4, 7, 9, 41, (u, v, h) => (Math.abs(v) < 60 ? 'village' : h < 0.12 ? 'park1' : 'houses'));
+  vill(4, 'Pinecrest', -3820, -2900, -0.25, 4, 4, 60, 53);
+  void near; return out;
+}
+// Reserve lots for walk-in places: one dealership per brand, fuel stations and convenience stores spread over the city.
+function venues(g) {
+  const ok = { downtown: 1, midtown: 1, lowrise: 1 }, C = g.lots.filter((l) => ok[l.type] && l.u1 - l.u0 > 78 && l.v1 - l.v0 > 62);
+  const take = (u, v, type, need, extra) => {
+    let b = null, bs = 1e9; for (const l of C) { if (l.taken) continue; const S = g.vw[l.j1 + 1] === 11, N = g.vw[l.j0] === 11, E = g.uw[l.i0] === 11 || g.uw[l.i1 + 1] === 11; let s = Math.hypot((l.u0 + l.u1) / 2 - u, (l.v0 + l.v1) / 2 - v); if (!S && !N) s += need; if (type === 'fuel' && !E) s += 160; if (l.v1 - l.v0 > 150) s += 140; if (s < bs) { bs = s; b = l; } }
+    if (!b || bs > 900) return null; b.taken = 1; b.type = type; b.face = g.vw[b.j1 + 1] === 11 ? 1 : g.vw[b.j0] === 11 ? -1 : 1; Object.assign(b, extra); return b;
+  };
+  for (const k in DEALERS) take(DEALERS[k][0], DEALERS[k][1], 'dealer', 260, { brand: k });
+  take(-230, 160, 'customs', 200, {}); take(1900, 900, 'customs', 200, {}); take(-2300, -500, 'customs', 200, {});
+  for (let a = -3; a <= 3; a++) for (let b = -2; b <= 2; b++) { const u = a * 930 + (b & 1 ? 420 : 0) + 210, v = b * 960 + 230; if (g.rad(u, v) < 0.92) take(u, v, 'fuel', 120, {}); }
+  for (let a = -5; a <= 5; a++) for (let b = -4; b <= 4; b++) { const u = a * 610 + (b & 1 ? 260 : -40), v = b * 590 - 120; if (g.rad(u, v) > 0.93) continue; let q = null, bs = 420; for (const l of g.lots) { if (l.mart || !(l.type === 'midtown' || l.type === 'lowrise')) continue; const s = Math.hypot((l.u0 + l.u1) / 2 - u, (l.v0 + l.v1) / 2 - v); if (s < bs) { bs = s; q = l; } } if (q) q.mart = 1; }
 }
 
 // ---------------------------------------------------------------- height field
@@ -118,10 +138,10 @@ function buildHeights(grids) {
     const i0 = clamp(Math.floor((x0 + HALF) / CELL), 0, N - 1), i1 = clamp(Math.ceil((x1 + HALF) / CELL), 0, N - 1), j0 = clamp(Math.floor((z0 + HALF) / CELL), 0, N - 1), j1 = clamp(Math.ceil((z1 + HALF) / CELL), 0, N - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i; H[k] = f(-HALF + i * CELL, -HALF + j * CELL, H[k]); }
   };
-  each(1200, 1000, 3700, 5115, (x, z, h) => {
-    const d = capsule(x, z, BAY.x, BAY.z0, BAY.x + 150, BAY.z1) + 60 * n1.fbm(x / 420, z / 420, 3);
-    const shore = smooth(BAY.r + 420, BAY.r + 40, d); h = h > 0 ? lerp(h, Math.min(h, 5), shore) : h;
-    return lerp(h, -26, smooth(BAY.r + 35, BAY.r - 150, d));
+  each(3000, 600, 5115, 5115, (x, z, h) => {
+    const d = capsule(x, z, BAY.x, BAY.z0, BAY.x - 60, BAY.z1) + 45 * n1.fbm(x / 420, z / 420, 3);
+    const shore = smooth(BAY.r + 260, BAY.r + 30, d); h = h > 0 ? lerp(h, Math.min(h, 5), shore) : h;
+    return lerp(h, Math.min(h, -26), smooth(BAY.r + 35, BAY.r - 150, d));
   });
   each(LAKE.x - 1300, LAKE.z - 1000, LAKE.x + 1300, LAKE.z + 1000, (x, z, h) => {
     const d = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + 0.13 * n1.fbm(x / 300, z / 300, 3);
@@ -132,8 +152,8 @@ function buildHeights(grids) {
   const flat = (cx, cz, hx, hz, y, bl) => each(cx - hx - bl, cz - hz - bl, cx + hx + bl, cz + hz + bl, (x, z, h) => {
     const d = Math.hypot(Math.max(Math.abs(x - cx) - hx, 0), Math.max(Math.abs(z - cz) - hz, 0)) + 50 * n1.fbm(x / 260, z / 260, 2); return lerp(h, y, BLEND(d, bl));
   });
-  flat(AIRFIELD.x, AIRFIELD.z, AIRFIELD.hx + 60, AIRFIELD.hz, 34, 420);
-  flat(CIRCUIT.x, CIRCUIT.z, 620, 330, 17, 260);
+  flat(AIRFIELD.x, AIRFIELD.z, AIRFIELD.hx + 60, AIRFIELD.hz, 34, 300);
+  flat(CIRCUIT.x, CIRCUIT.z, 330, 620, 17, 190);
   return { H, each };
 }
 
@@ -185,9 +205,9 @@ function buildCountry(H, grids) {
   const city = grids[0], hAt = (x, z) => { const fx = clamp((x + HALF) / CELL, 0, N - 1.001), fz = clamp((z + HALF) / CELL, 0, N - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * N + i; return lerp(lerp(H[k], H[k + 1], a), lerp(H[k + N], H[k + N + 1], a), b); };
   const o = [0, 0];
   const route = router(H, (x, z) => {
-    let c = 0; for (const g of grids) { g.toUV(x, z, o); const r = g.rad(o[0], o[1]); if (r < 1.12) c = 30; else if (g.id === 0 && r < 1.3) c = Math.max(c, 2); }
+    let c = 0; for (const g of grids) { g.toUV(x, z, o); const r = g.rad(o[0], o[1]); if (r < (g.id ? 1.12 : 1.04)) c = 30; }
     if (Math.abs(x - AIRFIELD.x) < AIRFIELD.hx + 90 && Math.abs(z - AIRFIELD.z) < AIRFIELD.hz + 60) c = 30;
-    if (Math.abs(x - CIRCUIT.x) < 700 && Math.abs(z - CIRCUIT.z) < 400) c = 30;
+    if (Math.abs(x - CIRCUIT.x) < 380 && Math.abs(z - CIRCUIT.z) < 690) c = 30;
     if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.12) c = 30; return c;
   });
   const lines = [];
@@ -212,11 +232,10 @@ function buildCountry(H, grids) {
   };
   const add = (L) => { L.step = 8; if (L.path) L.pts = L.path; profile(L); lines.push(L); return L; };
   const nearest = (L, x, z) => { let b = 0, d = 1e18; L.pts.forEach((p, i) => { const q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < d) { d = q; b = i; } }); return b; };
-  // Coast highway loop
-  const A = [[-250, 470], [1620, 330], [3720, -180], [4080, -1800], [3150, -3300], [1000, -4060], [-1500, -3960], [-3350, -2950], [-4040, -1350], [-3560, 520], [-2350, 640]];
-  let hp = []; for (let i = 0; i < A.length; i++) { const a = A[i], b = A[(i + 1) % A.length]; hp = hp.concat(route(a[0], a[1], b[0], b[1], 3, 40).slice(0, -1)); }
-  hp = resample(hp, 60, true); relax(hp, 14, true); const hwyPts = spline(hp, true, 8);
-  const hwy = { cls: RC_HWY, closed: true, name: 'Coast Highway', pts: hwyPts, grade: 0.055, pins: [] };
+  // Ring highway: follows the outline of the city between the last blocks and the coast
+  const ring = []; for (let k = 0; k < 220; k++) { const t = (k / 220) * Math.PI * 2, c = Math.cos(t), q = Math.sin(t), e = 2 / 3.2, m = 1.082 + 0.012 * n1.at(c * 2.1 + 7, q * 2.1), a = Math.sign(c) * Math.pow(Math.abs(c), e) * city.uR * m, b = Math.sign(q) * Math.pow(Math.abs(q), e) * city.vR * m, w = [0, 0]; city.toWorld(a, b, w); ring.push(w); }
+  let hp = resample(ring, 70, true); relax(hp, 10, true); const hwyPts = spline(hp, true, 8);
+  const hwy = { cls: RC_HWY, closed: true, name: 'Kian Ring', pts: hwyPts, grade: 0.045, pins: [] };
   // Everything that meets the highway is planned first so its junction heights can be pinned.
   const juncs = []; const J = (x, z, pr) => { const i = nearest(hwy, x, z); let k = juncs.find((q) => q.i === i || Math.abs(q.i - i) < 16); if (!k) { k = { i, x: hwyPts[i][0], z: hwyPts[i][1] }; juncs.push(k); hwy.pins.push([i, null, pr && pr.y !== undefined ? [pr.y, Math.hypot(pr.x - k.x, pr.z - k.z)] : null]); } return k; };
   const gate = (g, i, j, du, dv) => { const p = [0, 0], q = [0, 0]; g.toWorld(g.U[i], g.V[j], p); g.toWorld(g.U[i] + du * 90, g.V[j] + dv * 90, q); g.gates = g.gates || []; g.gates.push([i, j, du, dv]); return { x: p[0], z: p[1], qx: q[0], qz: q[1], y: g.h(g.U[i], g.V[j]), grid: g, i, j }; };
@@ -227,30 +246,20 @@ function buildCountry(H, grids) {
   };
   const links = [];
   const link = (a, b, o2) => links.push({ a, b, ...o2 });
-  const [C, FH, PM, SH, PC] = grids;
-  const cN = edgeNode(C, 'v', 0, -1), cNE = edgeNode(C, 'v', 900, -1), cE = edgeNode(C, 'u', 120, 1), cW = edgeNode(C, 'u', -200, -1), cSW = edgeNode(C, 'u', 700, -1), cNW = edgeNode(C, 'v', -900, -1);
-  link(cN, J(cN.x, cN.z - 200, cN), { cls: RC_LINK }); link(cNE, J(cNE.x + 200, cNE.z - 250, cNE), { cls: RC_LINK }); link(cNW, J(cNW.x - 150, cNW.z - 250, cNW), { cls: RC_LINK });
-  link(cW, J(-2700, 700, cW), { cls: RC_LINK });
-  const pmW = edgeNode(PM, 'u', 0, -1), pmN = edgeNode(PM, 'v', 0, -1), pmE = edgeNode(PM, 'u', 80, 1);
-  link(cE, pmW, { cls: RC_LINK, bridge: true, arch: 34, name: 'Mallory Bay Bridge' });
-  link(pmN, J(3700, -120, pmN), { cls: RC_LINK });
-  const shN = edgeNode(SH, 'v', 0, -1), shE = edgeNode(SH, 'u', 0, 1);
-  link(shN, J(-3700, 300, shN), { cls: RC_LINK }); link(cSW, shE, { cls: RC_RURAL, name: 'Shore Road' });
-  const fhE = edgeNode(FH, 'u', 0, 1), fhW = edgeNode(FH, 'u', 0, -1), fhN = edgeNode(FH, 'v', 0, -1), fhS = edgeNode(FH, 'v', 0, 1);
-  link(fhE, J(3850, -700, fhE), { cls: RC_RURAL });
-  const pcS = edgeNode(PC, 'v', 0, 1), pcN = edgeNode(PC, 'v', 0, -1), pcE = edgeNode(PC, 'u', 0, 1);
-  link(pcN, J(-3000, -3250, pcN), { cls: RC_RURAL }); link(pcS, J(-3950, -900, pcS), { cls: RC_RURAL, name: 'Pinecrest Road' });
-  const air = { x: AIRFIELD.x - 500, z: AIRFIELD.z + 175, y: 34 }, air2 = { x: AIRFIELD.x + 700, z: AIRFIELD.z + 175, y: 34 };
-  link(air2, fhN, { cls: RC_RURAL }); link(air, J(1500, 330, air), { cls: RC_RURAL, name: 'Airfield Road' });
-  link(fhW, J(2300, 100, fhW), { cls: RC_RURAL });
-  const track = { x: CIRCUIT.x - 480, z: CIRCUIT.z - 335, y: 17 }; link(track, J(2350, 60, track), { cls: RC_RURAL });
-  link(fhS, J(3000, -40, fhS), { cls: RC_RURAL });
+  const [C, FH, PM, SH, PC] = grids, spur = (axis, at, side) => { const e = edgeNode(C, axis, at, side), dx = e.qx - e.x, dz = e.qz - e.z; link(e, J(e.x + dx * 2.6, e.z + dz * 2.6, e), { cls: RC_LINK }); return e; };
+  const gates = [spur('v', -1750, -1), spur('v', 0, -1), spur('v', 1750, -1), spur('v', -1500, 1), spur('v', 250, 1), spur('v', 1500, 1), spur('u', -1150, 1), spur('u', 250, 1), spur('u', -1150, -1), spur('u', 420, -1), spur('u', 1500, -1)];
+  const pmW = edgeNode(PM, 'u', 0, -1), pmN = edgeNode(PM, 'v', 0, -1);
+  link(J(3700, 1680), pmW, { cls: RC_LINK, bridge: true, arch: 20, name: 'Mallory Bay Bridge' }); link(pmN, J(3800, 760, pmN), { cls: RC_LINK });
+  const shE = edgeNode(SH, 'u', 0, 1), shN = edgeNode(SH, 'v', 0, -1); link(shE, J(-3680, 1560, shE), { cls: RC_LINK }); link(shN, J(-3800, 700, shN), { cls: RC_RURAL, name: 'Shore Road' });
+  const fhW = edgeNode(FH, 'u', 0, -1), fhN = edgeNode(FH, 'v', 0, -1), fhS = edgeNode(FH, 'v', 0, 1); link(fhW, J(3560, -2200, fhW), { cls: RC_RURAL }); link(fhS, J(3780, -1500, fhS), { cls: RC_RURAL });
+  const air = { x: AIRFIELD.x - 520, z: AIRFIELD.z + 175, y: 34 }, air2 = { x: AIRFIELD.x + 560, z: AIRFIELD.z + 175, y: 34 };
+  link(air, J(1700, -3040, air), { cls: RC_RURAL, name: 'Airfield Road' }); link(air2, fhN, { cls: RC_RURAL, name: 'Fairhollow Lane' });
+  const track = { x: CIRCUIT.x - 110, z: CIRCUIT.z - 545, y: 17 }; link(track, J(3790, -1000, track), { cls: RC_RURAL });
+  const pcS = edgeNode(PC, 'v', 0, 1), pcE = edgeNode(PC, 'u', 0, 1); link(pcS, J(-3560, -2100, pcS), { cls: RC_RURAL, name: 'Pinecrest Road' });
   // Mountain pass and lake road
-  const sum = { x: 420, z: -2300, free: true }, lk = { x: LAKE.x + 640, z: LAKE.z + 60, free: true };
-  const m1 = J(300, 450), m2 = J(700, -4080);
-  link(m1, sum, { cls: RC_RURAL, grade: 0.1, k: 7, name: 'Summit Pass' }); link(sum, m2, { cls: RC_RURAL, grade: 0.1, k: 7, name: 'Summit Pass' });
-  link(lk, J(-900, 520, lk), { cls: RC_RURAL, name: 'Lakeshore Drive' }); link(pcE, lk, { cls: RC_RURAL, name: 'Lakeshore Drive' }); link(lk, sum, { cls: RC_RURAL, grade: 0.1, k: 7 });
-  link(air, sum, { cls: RC_RURAL, grade: 0.1, k: 7, name: 'Eagle Ridge' });
+  const sum = { x: -560, z: -3760, free: true }, lk = { x: LAKE.x + 520, z: LAKE.z + 120, free: true };
+  link(J(-1250, -3040), sum, { cls: RC_RURAL, grade: 0.1, k: 7, name: 'Summit Pass' }); link(sum, J(760, -3040), { cls: RC_RURAL, grade: 0.1, k: 7, name: 'Summit Pass' });
+  link(lk, J(-2350, -3000, lk), { cls: RC_RURAL, name: 'Lakeshore Drive' }); link(pcE, lk, { cls: RC_RURAL, name: 'Lakeshore Drive' });
   add(hwy); for (const j of juncs) { j.y = hwy.y[j.i]; j.dir = Math.atan2(hwyPts[(j.i + 1) % hwyPts.length][0] - hwyPts[(j.i + hwyPts.length - 1) % hwyPts.length][0], hwyPts[(j.i + 1) % hwyPts.length][1] - hwyPts[(j.i + hwyPts.length - 1) % hwyPts.length][1]); }
   for (const f of [sum, lk]) f.y = Math.max(hAt(f.x, f.z), 6);
   for (const l of links) {
@@ -265,11 +274,11 @@ function buildCountry(H, grids) {
     const L = add({ cls: l.cls, name: l.name, pts, grade: l.grade || 0.075, arch: l.arch, pins: [[0, a.y], [pts.length - 1, b.y]], a, b }); L.bridgeName = l.bridge ? l.name : null;
   }
   // Racing circuit and runway
-  const T = [[-520, -250], [-150, -262], [300, -255], [540, -190], [560, -40], [400, 40], [180, -10], [40, 60], [150, 180], [420, 200], [470, 290], [300, 330], [-80, 310], [-300, 230], [-250, 90], [-400, 20], [-600, 60], [-640, -110]].map(([a, b]) => [CIRCUIT.x + a, CIRCUIT.z + b]);
+  const T = [[-520, -250], [-150, -262], [300, -255], [540, -190], [560, -40], [400, 40], [180, -10], [40, 60], [150, 180], [420, 200], [470, 290], [300, 330], [-80, 310], [-300, 230], [-250, 90], [-400, 20], [-600, 60], [-640, -110]].map(([a, b]) => [CIRCUIT.x - b, CIRCUIT.z + a]);
   add({ cls: RC_TRACK, closed: true, name: 'Halden Circuit', pts: spline(T, true, 8), grade: 0.04, pins: [] });
   add({ cls: RC_RUNWAY, name: 'Kestrel Airfield', pts: resample([[AIRFIELD.x - AIRFIELD.hx, AIRFIELD.z], [AIRFIELD.x + AIRFIELD.hx, AIRFIELD.z]], 8, false), grade: 0.01, pins: [] });
-  add({ cls: RC_RUNWAY, taxi: true, name: 'Kestrel Airfield', pts: resample([[AIRFIELD.x - 760, AIRFIELD.z + 112], [AIRFIELD.x + 760, AIRFIELD.z + 112]], 8, false), grade: 0.01, pins: [], hw: 34 });
-  return { lines, juncs, frees: [sum, lk, air, air2, track], gates: [cN, cNE, cE, cW, cSW, cNW, pmW, pmN, pmE, shN, shE, fhE, fhW, fhN, fhS, pcS, pcN, pcE] };
+  add({ cls: RC_RUNWAY, taxi: true, name: 'Kestrel Airfield', pts: resample([[AIRFIELD.x - 620, AIRFIELD.z + 112], [AIRFIELD.x + 620, AIRFIELD.z + 112]], 8, false), grade: 0.01, pins: [], hw: 34 });
+  return { lines, juncs, frees: [sum, lk, air, air2, track], gates };
 }
 
 export { makeGrids, buildHeights, buildCountry, capsule };

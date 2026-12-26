@@ -14,7 +14,7 @@ export class Profile {
   can(p) { return INFINITE_MONEY || this.d.cash >= p; }
   spend(p) { if (!this.can(p)) return false; if (!INFINITE_MONEY) this.d.cash -= p; this.save(); return true; }
   earn(p) { this.d.cash += p; this.d.earned += p; this.save(); }
-  buy(id, look) { if (!this.spend(STATS[id].price)) return null; const c = { uid: this.d.next++, id, mods: newMods(), look: { ...newLook(), ...look }, km: 0 }; this.d.cars.push(c); this.save(true); return c; }
+  buy(id, look, price = STATS[id].price) { if (!this.spend(price)) return null; const c = { uid: this.d.next++, id, mods: newMods(), look: { ...newLook(), ...look }, km: 0 }; this.d.cars.push(c); this.save(true); return c; }
   sell(uid) { const i = this.d.cars.findIndex((c) => c.uid === uid); if (i < 0) return; const c = this.d.cars[i]; this.d.cars.splice(i, 1); this.d.cash += Math.round(STATS[c.id].price * 0.6); if (this.d.active === uid) this.d.active = null; this.save(true); }
   car(uid) { return this.d.cars.find((c) => c.uid === uid); }
   get set() { return this.d.set; }
