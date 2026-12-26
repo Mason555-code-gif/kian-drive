@@ -1,0 +1,70 @@
+// Published performance figures used by the simulation and the dealership.
+// ps, nm, idle, redline, gears, drive, kg, top km/h, t 0-100 s, front weight share, engine character, price in $RS
+const D = {
+  gt3rs: [525, 465, 850, 9000, 7, 'RWD', 1450, 296, 3.2, 0.4, { type: 'na', cyl: 6, bank: 'flat', eng: '4.0L flat-six' }, 241000, 860],
+  r34: [334, 392, 900, 8000, 6, 'AWD', 1560, 265, 4.7, 0.56, { type: 'turbo', cyl: 6, bank: 'inline', eng: '2.6L twin-turbo straight-six' }, 265000, 60],
+  mifa9: [245, 350, 0, 16000, 1, 'FWD', 2500, 180, 9.2, 0.52, { type: 'ev', eng: 'Single motor, 90 kWh', avas: 1 }, 69000, 0],
+  w1: [1275, 1340, 900, 9200, 8, 'RWD', 1399, 350, 2.7, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 2100000, 1000],
+  mc750s: [750, 800, 900, 8500, 7, 'RWD', 1389, 332, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 331000, 380],
+  p1: [916, 980, 900, 8500, 7, 'RWD', 1450, 350, 2.8, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '3.8L twin-turbo V8 hybrid', hy: 1 }, 1350000, 600],
+  senna: [800, 800, 900, 8500, 7, 'RWD', 1309, 335, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 1000000, 800],
+  roadster: [1360, 1700, 0, 20000, 1, 'AWD', 1950, 402, 1.9, 0.48, { type: 'ev', eng: 'Tri-motor electric' }, 200000, 250],
+  f40: [478, 577, 1000, 7750, 5, 'RWD', 1254, 324, 4.1, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '2.9L twin-turbo V8' }, 2400000, 150],
+  sf90: [1000, 900, 900, 8000, 8, 'AWD', 1670, 340, 2.5, 0.45, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 524000, 390],
+  revuelto: [1015, 1000, 950, 9500, 8, 'AWD', 1872, 350, 2.5, 0.44, { type: 'na', cyl: 12, bank: 'v', eng: '6.5L V12 hybrid', hy: 1 }, 608000, 350],
+  sto: [640, 565, 900, 8500, 7, 'RWD', 1439, 310, 3.0, 0.41, { type: 'na', cyl: 10, bank: 'v', eng: '5.2L V10' }, 334000, 450],
+  chiron: [1500, 1600, 800, 6900, 7, 'AWD', 1996, 420, 2.4, 0.43, { type: 'turbo', cyl: 16, bank: 'v', eng: '8.0L quad-turbo W16' }, 3000000, 300],
+  jesko: [1600, 1500, 900, 8500, 9, 'RWD', 1420, 480, 2.5, 0.44, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '5.0L twin-turbo V8' }, 3400000, 800],
+  supra: [330, 451, 800, 7200, 6, 'RWD', 1570, 280, 4.9, 0.53, { type: 'turbo', cyl: 6, bank: 'inline', eng: '3.0L twin-turbo straight-six' }, 98000, 50],
+  rx7: [280, 314, 900, 8500, 5, 'RWD', 1270, 252, 5.0, 0.5, { type: 'turbo', cyl: 6, bank: 'rotary', eng: '1.3L twin-turbo rotary' }, 79000, 50],
+  r35: [600, 652, 850, 7100, 6, 'AWD', 1703, 315, 2.7, 0.54, { type: 'turbo', cyl: 6, bank: 'v', eng: '3.8L twin-turbo V6' }, 215000, 200],
+  typer: [330, 420, 850, 7000, 6, 'FWD', 1430, 275, 5.4, 0.61, { type: 'turbo', cyl: 4, bank: 'inline', eng: '2.0L turbo four' }, 46000, 90],
+  sti: [300, 412, 850, 7600, 6, 'AWD', 1495, 255, 5.0, 0.58, { type: 'turbo', cyl: 4, bank: 'boxer', eng: '2.5L turbo flat-four' }, 38000, 60],
+  m4: [510, 650, 700, 7200, 8, 'RWD', 1725, 290, 3.9, 0.52, { type: 'turbo', cyl: 6, bank: 'inline', eng: '3.0L twin-turbo straight-six' }, 82000, 90],
+  g63: [585, 850, 600, 7000, 9, 'AWD', 2560, 220, 4.5, 0.53, { type: 'turbo', cyl: 8, bank: 'cross', eng: '4.0L twin-turbo V8' }, 186000, 0],
+  rs6: [600, 800, 650, 6800, 8, 'AWD', 2075, 305, 3.6, 0.55, { type: 'turbo', cyl: 8, bank: 'cross', eng: '4.0L twin-turbo V8' }, 127000, 60],
+  taycan: [761, 1050, 0, 16000, 2, 'AWD', 2295, 260, 2.8, 0.49, { type: 'ev', eng: 'Dual motor, 93 kWh' }, 187000, 80],
+  gti: [245, 370, 800, 6800, 7, 'FWD', 1463, 250, 6.2, 0.61, { type: 'turbo', cyl: 4, bank: 'inline', eng: '2.0L turbo four' }, 32000, 20],
+  gt500: [770, 847, 750, 7500, 7, 'RWD', 1892, 290, 3.5, 0.56, { type: 'sc', cyl: 8, bank: 'cross', eng: '5.2L supercharged V8' }, 81000, 230],
+  c8: [679, 623, 800, 8600, 8, 'RWD', 1665, 312, 2.9, 0.4, { type: 'na', cyl: 8, bank: 'flatplane', eng: '5.5L flat-plane V8' }, 112000, 330],
+  hellcat: [717, 881, 750, 6200, 8, 'RWD', 2018, 320, 3.7, 0.57, { type: 'sc', cyl: 8, bank: 'cross', eng: '6.2L supercharged V8' }, 76000, 40],
+};
+// Launch grip tuned so the simulation reproduces the published 0-100 time.
+const LG = {gt3rs: 1.55, r34: 0.94, mifa9: 1.44, w1: 1.37, mc750s: 1.41, p1: 1.33, senna: 1.29, roadster: 1.55, f40: 1.11, sf90: 1.14, revuelto: 1.19, sto: 1.31, chiron: 1.27, jesko: 1.47, supra: 1.41, rx7: 1.29, r35: 1.55, typer: 1.27, sti: 0.93, m4: 1.47, g63: 1.01, rs6: 1.08, taycan: 1.32, gti: 1.15, gt500: 1.66, c8: 1.55, hellcat: 1.65};
+export const STATS = {};
+for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, eng, price, df] = D[id]; STATS[id] = { ps, nm, idle, red, gears, drv, kg, top, t100, fw, ...eng, price, df, lg: LG[id] || 1 }; }
+
+// Upgrade catalogue. fx multiplies or adds onto the stats.
+export const PARTS = {
+  engine: { name: 'Engine', ev: 'Motor', levels: ['Stock', 'Street', 'Sport', 'Race'], price: [0, 6500, 16000, 38000], fx: [0, 0.08, 0.17, 0.3], unit: 'power' },
+  turbo: { name: 'Turbo', ev: 'Inverter', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 8000, 21000, 46000], fx: [0, 0.1, 0.22, 0.38], unit: 'power' },
+  exhaust: { name: 'Exhaust', ev: null, levels: ['Stock', 'Sport', 'Straight pipe'], price: [0, 2800, 7200], fx: [0, 0.03, 0.06], unit: 'power' },
+  ecu: { name: 'ECU map', ev: 'Controller', levels: ['Stock', 'Tuned', 'Race map'], price: [0, 1500, 5200], fx: [0, 0.05, 0.1], unit: 'power' },
+  tyres: { name: 'Tyres', levels: ['Stock', 'Sport', 'Semi-slick', 'Slick'], price: [0, 1800, 4200, 9000], fx: [0, 0.06, 0.13, 0.21], unit: 'grip' },
+  brakes: { name: 'Brakes', levels: ['Stock', 'Sport', 'Carbon ceramic'], price: [0, 3200, 11500], fx: [0, 0.16, 0.34], unit: 'braking' },
+  susp: { name: 'Suspension', levels: ['Stock', 'Sport springs', 'Coilovers'], price: [0, 2400, 7800], fx: [0, 0.18, 0.38], unit: 'handling' },
+  gearbox: { name: 'Gearbox', ev: null, levels: ['Stock', 'Quick shift', 'Sequential'], price: [0, 4500, 14000], fx: [0, 0.35, 0.65], unit: 'shift speed' },
+  weight: { name: 'Weight', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stripped'], price: [0, 3500, 9500, 24000], fx: [0, 0.04, 0.09, 0.15], unit: 'mass' },
+  aero: { name: 'Aero kit', levels: ['Stock', 'Street', 'Track'], price: [0, 3800, 12500], fx: [0, 120, 300], unit: 'downforce' },
+};
+export const newMods = () => ({ engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
+// Stats with upgrades applied.
+export function tuned(id, m) {
+  const s = { ...STATS[id] }; if (!m) return s; const t = m.tune || {}, f = (k) => PARTS[k].fx[m[k] || 0] || 0, pw = (1 + f('engine')) * (1 + f('turbo')) * (1 + f('exhaust')) * (1 + f('ecu')) * (0.92 + 0.08 * (t.boost ?? 1));
+  s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.base = STATS[id];
+  s.topE = s.top * Math.cbrt(pw); return s;
+}
+// 0..100 bars and an overall performance index.
+export function rating(id, m) {
+  const s = tuned(id, m), b = STATS[id], pwr = s.ps / s.kg, bp = b.ps / b.kg, t = b.t100 * Math.pow(bp / pwr, 0.62) * Math.pow(1 / (s.grip || 1), 0.35), top = (s.topE || s.top) / (1 + ((s.final || 1) - 1) * 0.6), cl = (v, a, c) => Math.max(4, Math.min(100, ((v - a) / (c - a)) * 100));
+  const base = 1.0 + (b.df > 0 ? Math.min(0.16, b.df / 5000) : -0.04) - Math.max(0, b.kg - 1500) / (b.drv === 'FWD' ? 5000 : 8000) + (b.price > 200000 ? 0.09 : b.price > 70000 ? 0.05 : 0), g = base * (s.grip || 1) * (1 + (s.df - b.df) / 5000) * (1 + (b.kg - s.kg) / 9000), br = g * (0.86 + 0.14 * (s.brake || 1));
+  const r = { speed: cl(top, 150, 480), accel: cl(12 - t, 1.5, 10.6), grip: cl(g, 0.7, 1.5), brake: cl(br, 0.7, 1.6), t100: t, top, hp: s.ps, nm: s.nm, kg: s.kg, g }; r.pi = Math.round(100 + r.speed * 2.4 + r.accel * 3.4 + r.grip * 2.2 + r.brake * 1); r.cls = r.pi >= 900 ? 'X' : r.pi >= 780 ? 'S2' : r.pi >= 680 ? 'S1' : r.pi >= 580 ? 'A' : r.pi >= 480 ? 'B' : r.pi >= 380 ? 'C' : 'D'; return r;
+}
+export const gripOf = (id, m) => rating(id, m).g;
+// Rim styles offered in the mod shop.
+export const RIMS = { ten: { name: 'Ten spoke', k: 'I', n: 10, w: 0.034, c: 0.05 }, five: { name: 'Five star', k: 'I', n: 5, w: 0.082, c: 0.07, t: 0.75 }, split: { name: 'Split seven', k: 'Y', n: 7, w: 0.05, c: 0.05 }, twin: { name: 'Twin five', k: 'V', n: 5, w: 0.05, c: 0.05 }, mesh: { name: 'Mesh', k: 'X', n: 12, w: 0.02, c: 0.045, sp: 1 }, turbine: { name: 'Turbine', k: 'T', n: 14, w: 0.036, c: 0.04, sp: 0.5 }, deep: { name: 'Deep dish', k: 'I', n: 6, w: 0.075, c: 0.09, lip: 0.06 }, aero: { name: 'Aero disc', k: 'D', n: 5, w: 0.12, c: 0.02 } };
+// Paint finishes: [metallic flake, roughness, clearcoat, clearcoat roughness, flip strength]
+export const FINISH = { gloss: ['Gloss', [0, 0.42, 1, 0.025], 0], metallic: ['Metallic', [0.6, 0.36, 1, 0.03], 0.12], pearl: ['Pearl', [0.45, 0.34, 1, 0.025], 0.5], satin: ['Satin', [0.35, 0.42, 0.35, 0.34], 0], matte: ['Matte', [0.1, 0.62, 0.08, 0.6], 0], chrome: ['Chrome', [1.35, 0.06, 1, 0.02], 0] };
+export const newLook = () => ({ paint: null, finish: null, paint2: null, rims: null, rimc: null, cal: null, tint: 0.7, wing: null, glow: null, plate: null });
+export const hexLin = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); };
+export const linHex = (c) => '#' + c.map((v) => { v = Math.max(0, Math.min(1, v)); return Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255).toString(16).padStart(2, '0'); }).join('');

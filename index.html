@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rossport Drive</title>
+<meta name="claude:search" content="Rossport Drive is a realistic 3D open-world driving simulator that runs in the browser. Explore a 10 km island with a full city, highways, mountains and farmland, buy real cars from a dealership with $RS, tune and repaint them in the mod shop, keep them in a garage, and spawn them to drive among traffic. Dark, highway-sign styled interface. Similar to an open-world racing game or car sandbox.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006b4f'/%3E%3Cpath d='M12.5 26 15 6h2l2.500 20z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the game world"></canvas>
+
+<div id="boot">
+  <svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27465c"/><stop offset=".55" stop-color="#c98a66"/><stop offset=".72" stop-color="#f3bd80"/></linearGradient>
+      <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4f4c"/><stop offset="1" stop-color="#1e2022"/></linearGradient>
+      <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d5a44"/><stop offset="1" stop-color="#1f241f"/></linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#sky)"/><circle cx="1010" cy="545" r="58" fill="#ffe3b0"/>
+    <path d="M0 560 170 470l130 60 190-120 170 110 150-60 180 90 160-70 210 95 240-85v200H0z" fill="#8d6f6c"/>
+    <path d="M560 590v-70h26v-52h30v70h20v-110l14-26 14 26v120h22v-86h34v60h18v-150h30v176h16v-78h36v40h20v-112h26v130h22v-64h34v82h30v-40h24v90z" fill="#5c4c52"/>
+    <path d="M0 600c260-40 470-24 640-12s600-26 960-4v316H0z" fill="url(#field)"/>
+    <path d="M782 586h36l640 314H142z" fill="url(#road)"/>
+    <g class="dash" fill="#e9e2d2"><path d="m799 592 2 0 1 9h-4zM797 612h6l2 16h-10zM794 648h12l5 30h-22zM787 710h26l11 58h-48zM772 806h56l22 94h-100z"/></g>
+    <path d="M775 588 60 900H0l0 0 760-312z" fill="none"/>
+    <g fill="#3a3f43"><path d="M196 196h20v560h-20zM1384 196h20v560h-20zM196 206h1208v12H196zM196 246h1208v8H196z"/></g>
+  </svg>
+  <div class="gantry">
+    <div class="gsign main"><h1>Rossport Drive</h1><p id="bootmsg">Starting up</p></div>
+    <div class="gsign dist"><span id="bootkm">40</span><small>km to go</small></div>
+  </div>
+  <div class="bootfoot">
+    <button id="go" class="sign-btn big" hidden>Start driving</button>
+    <p id="booterr" role="alert" hidden></p>
+    <p class="fine" id="bootfine">Best with a keyboard and mouse. A gamepad works too.</p>
+  </div>
+</div>
+
+<div id="ui" hidden></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#17191b;color:#fff;font:18px sans-serif">Rossport Drive needs JavaScript and WebGL 2.</p></noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

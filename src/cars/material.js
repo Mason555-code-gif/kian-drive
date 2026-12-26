@@ -43,7 +43,7 @@ const FM = /* glsl */`
 `;
 const FN = 'if(flk.x!=0.)normal=normalize(normal+vec3(flk,0.));';
 const subs = [['#include <lights_physical_fragment>', PHYS], ['#include <envmap_physical_pars_fragment>', IBL]];
-export const INST = { vp: 'attribute vec3 iPaint; attribute vec4 iL; varying vec3 vIP; varying vec4 vIL;', vm: 'vIP=iPaint; vIL=iL;' };
+export const INST = { vp: 'attribute vec4 iPaint; attribute vec4 iL; attribute vec3 aX; varying vec3 vIP; varying vec4 vIL;', vm: 'vIP=iPaint.rgb; vIL=iL; if(aX.z>.5){ float sa=sin(iPaint.w),ca=cos(iPaint.w); vec2 q=transformed.yz-aX.xy; transformed.yz=aX.xy+vec2(q.x*ca-q.y*sa,q.x*sa+q.y*ca); }', vn: 'if(aX.z>.5){ float sb=sin(iPaint.w),cb=cos(iPaint.w); objectNormal.yz=vec2(objectNormal.y*cb-objectNormal.z*sb,objectNormal.y*sb+objectNormal.z*cb); }' };
 // Player and showroom cars.
 export function carMaterial(u, gid = 0.33) { return std({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.4, metalness: 0, gid }, { phys: true, key: 'car', vp: VP, vm: VM, fp: FP, fm: FM, fn: FN, uniforms: u, sub: subs }); }
 export function glassMaterial(u) {
@@ -52,4 +52,4 @@ export function glassMaterial(u) {
     sub: [['#include <envmap_physical_pars_fragment>', IBL], ['#include <opaque_fragment>', '{ vec3 sp=reflectedLight.directSpecular+reflectedLight.indirectSpecular; vec3 df=outgoingLight-sp; float sa=clamp(.04+.96*fr,0.,1.); diffuseColor.a=ga+(1.-ga)*sa*.5; outgoingLight=df*ga+sp; }\n#include <opaque_fragment>'], ['#include <premultiplied_alpha_fragment>', '']] });
 }
 // Instanced street traffic: paint colour and lamps come from instance attributes. iL: head, tail/brake, left, right.
-export function trafficMaterial() { const u = carUniforms(); u.uFin.value.set(0.45, 0.4, 1, 0.05); return std({ clearcoat: 1, clearcoatRoughness: 0.05, roughness: 0.4, metalness: 0 }, { phys: true, key: 'traffic', vp: VP + INST.vp, vm: VM + INST.vm, fp: 'varying vec3 vIP; varying vec4 vIL;\n' + FP, fm: FM.replace('uPaint:uPaint2', 'vIP:uPaint2').replace('float I=uL[ch];', 'float I=ch<3?vIL.x:ch<5?vIL.y:ch==5?vIL.z:ch==6?vIL.w:0.;'), uniforms: u, sub: subs }); }
+export function trafficMaterial() { const u = carUniforms(); u.uFin.value.set(0.45, 0.4, 1, 0.05); return std({ clearcoat: 1, clearcoatRoughness: 0.05, roughness: 0.4, metalness: 0 }, { phys: true, key: 'traffic', vp: VP + INST.vp, vm: VM + INST.vm, vn: INST.vn, fp: 'varying vec3 vIP; varying vec4 vIL;\n' + FP, fm: FM.replace('uPaint:uPaint2', 'vIP:uPaint2').replace('float I=uL[ch];', 'float I=ch<3?vIL.x:ch<5?vIL.y:ch==5?vIL.z:ch==6?vIL.w:0.;'), uniforms: u, sub: subs }); }

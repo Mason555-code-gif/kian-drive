@@ -28,6 +28,8 @@ float cloudShadow(vec2 xz){ vec2 p=xz*.00016+uCloud.yz; float c=texture2D(tNoise
 
 export function installChunks() {
   const C = THREE.ShaderChunk;
+  // Skylight in shade reads too blue once exposed; pull it toward neutral.
+  C.envmap_physical_pars_fragment = C.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;', 'vec3 ec=envMapColor.rgb; ec=mix(ec,vec3(dot(ec,vec3(.3,.5,.2)))*vec3(1.05,1.,.93),.5); return PI * ec * envMapIntensity;');
   C.dithering_pars_fragment += FRAG_COMMON;
   C.dithering_fragment += /* glsl */`
   #ifdef OPAQUE
