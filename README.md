@@ -1,0 +1,57 @@
+# Rossport Drive
+
+A 3D open-world driving simulator that runs in the browser. There is nothing to install or build.
+
+## Play
+
+Host this folder on any static web server and open `index.html`. ES modules do not load from `file://`, so double-clicking the file will not work.
+
+```
+cd racing-sim
+python3 -m http.server 8000     # then open http://localhost:8000
+```
+
+To put it online with GitHub Pages: repository **Settings > Pages > Deploy from a branch**, choose the branch that holds this folder and `/ (root)`. The game is then at `https://<user>.github.io/<repo>/racing-sim/`.
+
+## What is in it
+
+- **Rossport Island**, 10.24 km on each side: a city with downtown, housing, docks and beach, then highways, farmland, a mountain pass, a race circuit, an airfield and a suspension bridge. Working traffic lights, traffic, parked cars and pedestrians.
+- **27 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip.
+- **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts, tuning) and Garage.
+- **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
+- Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
+- Day and night, four kinds of weather, four cameras, manual or automatic gearbox, gamepad support.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D or arrows | Drive or walk |
+| Space | Handbrake, jump on foot |
+| F | Get in or out |
+| G / M / Esc | Cars / map / settings |
+| C, B | Camera, look back |
+| R | Put the car back on the road |
+| H, L | Horn, headlights |
+| Z X V | Left, right, hazard lights |
+| Q E | Shift down, up (manual) |
+| N, P | Skip an hour, frame rate readout |
+
+## Graphics
+
+WebGL 2 through three.js, with physically based materials, a scattering atmosphere, cascaded shadows, ambient occlusion, screen-space ray-marched reflections, temporal anti-aliasing and bloom. This is not hardware ray tracing, which browsers do not offer. The Auto setting chooses a preset for the graphics chip and then adjusts resolution to hold the frame rate.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/world` | Island generator, roads, buildings, vegetation |
+| `src/cars` | Car modeller, specifications, performance data |
+| `src/gfx` | Renderer, sky, effects, showroom |
+| `src/game` | Physics, traffic, people, sound, saved progress |
+| `src/ui` | HUD, map, Cars window, settings |
+| `tools` | Checks and picture generation, not needed to play |
+
+`node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
+
+Car names belong to their makers and are used only to identify the vehicles. This project is not affiliated with or endorsed by any manufacturer. three.js is used under the MIT licence.

@@ -35,7 +35,7 @@ const FM = /* glsl */`
   else if(ty==10){ float n1=texture2D(tNoise,face()*2.7).r; alb*=.75+.5*n1; }
   else if(ty==11){ vec2 q=vec2(vO.x/.5+.5,(vO.y-uPlateY)/.11+.5); if(vNo.z<0.)q.x=1.-q.x; else q.x=q.x; alb=vNo.z<-.5||vNo.z>.5?texture2D(tPlate,vec2(vNo.z<0.?q.x:1.-q.x,q.y)).rgb:vec3(.5); R=.45; CC=.3; }
   else if(ty==13){ float rad=length(vO.yz),an=atan(vO.y,vO.z); vec2 h=vec2(an*11.459+rad*14.,rad*55.); vec2 hf=fract(h)-.5; float hole=smoothstep(.2,.12,length(hf)); alb*=(.8+.25*sin(rad*900.)*smoothstep(3.,1.,length(vViewPosition)))*(1.-.85*hole); R=.36; }
-  else if(ty==15){ vec2 q=vO.xy*vec2(60.,42.); float ln=step(.72,h21(floor(q*vec2(.5,1.))))*step(.25,fract(q.y)); alb=vec3(.01); E+=vec3(.12,.34,.5)*ln*uL[8]*.5+vec3(.02,.03,.04)*uL[8]; R=.1; CC=.6; }
+  else if(ty==15){ vec2 q=vO.xy; float aa=fwidth(q.x)+fwidth(q.y); float row=q.y*62.; float w=.25+.6*h21(vec2(floor(row),3.)); float cel=fract(q.x*7.); float ln=smoothstep(.62,.74,fract(row))*step(.12,cel)*step(cel,w); vec2 g=abs(fract(q*vec2(14.,26.)+.5)-.5); float road=1.-smoothstep(.02,.05+aa*20.,min(g.x,g.y)); float sel=step(.5,fract(q.x*7.*.5)); alb=vec3(.008); E+=(vec3(.55,.75,.9)*ln*mix(1.,.35,sel)+vec3(.05,.3,.42)*road*sel*.6+vec3(.012,.022,.03))*uL[8]*.55; R=.1; CC=.6; }
   else if(R<.2){ CC=.8; CCR=.04; }
   if(uDirt>0.&&ty!=7&&ty<10){ float dn=texture2D(tNoise,vO.xz*.9+vO.y*.7).r; float k=uDirt*smoothstep(.75,.12,vO.y+(dn-.5)*.5)*.75; alb=mix(alb,vec3(.16,.125,.085),k); R=mix(R,.92,k); CC*=1.-k; Mt*=1.-k; }
   diffuseColor.rgb=alb;

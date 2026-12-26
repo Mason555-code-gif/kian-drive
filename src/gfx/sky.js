@@ -34,8 +34,8 @@ vec4 clouds(vec3 d,vec3 cam,vec3 s,vec3 amb){
 export class Sky {
   constructor(renderer) {
     this.r = renderer; this.lut = rt(256, 128, { wrapS: THREE.RepeatWrapping });
-    this.u = { uSun: { value: new THREE.Vector3() }, uTurb: { value: 1.6 } };
-    this.pass = new Pass(ATM + `uniform vec3 uSun; void main(){ float az=(vUv.x-.5)*2.*PI, v=vUv.y*2.-1., el=sign(v)*v*v*PI*.5; vec3 d=vec3(cos(az)*cos(el),sin(el),sin(az)*cos(el)); o=vec4(sky(d,normalize(uSun)),1.); }`, this.u);
+    this.u = { uSun: { value: new THREE.Vector3() }, uTurb: { value: 1.6 }, uOc: { value: 0 } };
+    this.pass = new Pass(ATM + `uniform vec3 uSun; uniform float uOc; void main(){ float az=(vUv.x-.5)*2.*PI, v=vUv.y*2.-1., el=sign(v)*v*v*PI*.5; vec3 d=vec3(cos(az)*cos(el),sin(el),sin(az)*cos(el)); vec3 s=normalize(uSun), c=sky(d,s); if(uOc>.01){ vec3 z=sky(normalize(vec3(-s.x*.6,.8,-s.z*.6)),s); float l=dot(z,vec3(.3,.55,.15)); vec3 g=vec3(.93,.98,1.05)*l*1.55*(d.y>0.?.72+.42*d.y:.4); c=mix(c,g,uOc*.94); } o=vec4(c,1.); }`, this.u);
     this.sunCol = new THREE.Color(); this.sunDir = G.uSunDir.value; this.amb = new THREE.Color();
     // Environment scene for image based lighting
     this.envScene = new THREE.Scene();
@@ -62,7 +62,7 @@ export class Sky {
     else { this.sunDir.set(-d.x * 0.7, Math.max(0.35, -d.y), 0.45).normalize(); this.sunCol.setRGB(0.05, 0.068, 0.11).multiplyScalar(oc * THREE.MathUtils.smoothstep(-d.y, 0.05, 0.14)); }
     const key = `${d.y.toFixed(d.y < 0.2 ? 3 : 2)}|${d.x.toFixed(2)}|${overcast.toFixed(2)}`;
     if (key === this.key && !force) return false; this.key = key;
-    this.u.uSun.value.copy(d); this.pass.render(this.r, this.lut);
+    this.u.uSun.value.copy(d); this.u.uOc.value = overcast; this.pass.render(this.r, this.lut);
     const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 100); if (old) old.dispose(); this.r.setRenderTarget(null); return true;
   }
 }
