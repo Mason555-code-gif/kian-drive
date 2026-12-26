@@ -91,7 +91,7 @@ export function installChunks() {
 let pid = 0;
 // Build a PBR material from GLSL snippets. fm sets diffuseColor / R / Mt / E, fn may bend `normal`.
 export function std(opts, p = {}) {
-  const phys = p.phys, { gid, ...o } = opts, m = phys ? new THREE.MeshPhysicalMaterial(o) : new THREE.MeshStandardMaterial(o), key = 'p' + pid++;
+  const phys = p.phys, { gid, ...o } = opts, m = phys ? new THREE.MeshPhysicalMaterial(o) : new THREE.MeshStandardMaterial(o), key = p.key || 'p' + pid++;
   if (gid || p.defines) m.defines = { ...m.defines, ...(gid ? { GID: gid.toFixed(6) } : {}), ...(p.defines || {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, G, p.uniforms || {}); m.userData.shader = s;
