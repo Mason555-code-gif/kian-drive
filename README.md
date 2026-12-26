@@ -40,6 +40,12 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | Q E | Shift down, up (manual) |
 | N, P | Skip an hour, frame rate readout |
 
+### On a phone
+
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake, with Get out, camera, reset and horn above. Tap the radar for the full map.
+
+The picture is drawn to a pixel budget for each quality level and then upscaled to the screen. Auto lowers the resolution only when that makes the game faster, and raises it again when it can. Settings shows the size being drawn and the frame rate. `?touch` in the address forces the phone layout on a computer.
+
 ## Graphics
 
 WebGL 2 through three.js, with physically based materials, a scattering atmosphere, cascaded shadows, ambient occlusion, screen-space ray-marched reflections, temporal anti-aliasing and bloom. This is not hardware ray tracing, which browsers do not offer. The Auto setting chooses a preset for the graphics chip and then adjusts resolution to hold the frame rate.

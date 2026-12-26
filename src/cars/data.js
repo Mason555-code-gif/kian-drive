@@ -34,7 +34,7 @@ const D = {
   hellcat: [717, 881, 750, 6200, 8, 'RWD', 2018, 320, 3.7, 0.57, { type: 'sc', cyl: 8, bank: 'cross', eng: '6.2L supercharged V8' }, 76000, 40],
 };
 // Launch grip tuned so the simulation reproduces the published 0-100 time.
-const LG = {gt3rs: 1.55, r34: 0.94, mifa9: 1.44, w1: 1.37, mc750s: 1.41, p1: 1.33, senna: 1.29, roadster: 1.55, f40: 1.11, sf90: 1.14, revuelto: 1.19, sto: 1.31, chiron: 1.27, jesko: 1.47, supra: 1.41, rx7: 1.29, r35: 1.55, typer: 1.27, sti: 0.93, m4: 1.47, g63: 1.01, rs6: 1.08, taycan: 1.32, gti: 1.15, gt500: 1.66, c8: 1.55, hellcat: 1.65};
+const LG = {gt3rs: 1.12, r34: 1.05, mifa9: 1.44, w1: 1.46, mc750s: 1.38, p1: 1.35, senna: 1.28, roadster: 1.55, f40: 1.07, sf90: 1.09, revuelto: 1.16, sto: 1.21, chiron: 1.24, jesko: 1.61, supra: 1.32, rx7: 1.21, r35: 1.55, typer: 1.29, sti: 0.87, m4: 1.39, g63: 1.02, rs6: 1.01, taycan: 1.35, gti: 1.17, gt500: 1.63, c8: 1.44, hellcat: 1.57};
 export const STATS = {};
 for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, eng, price, df] = D[id]; STATS[id] = { ps, nm, idle, red, gears, drv, kg, top, t100, fw, ...eng, price, df, lg: LG[id] || 1 }; }
 
