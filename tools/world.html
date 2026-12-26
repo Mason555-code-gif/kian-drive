@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { installChunks, G } from '../src/gfx/core.js'; import { makeTextures } from '../src/gfx/textures.js'; import { Sky } from '../src/gfx/sky.js'; import { Pipeline, PRESETS } from '../src/gfx/pipeline.js'; import { World } from '../src/world/world.js';
+installChunks(); const q=new URLSearchParams(location.search), W=innerWidth,H=innerHeight; const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),reversedDepthBuffer:q.get('rev')!=='0',powerPreference:'high-performance'}); r.setSize(W,H); r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFShadowMap; r.shadowMap.autoUpdate=false; r.info.autoReset=false; r.debug.checkShaderErrors=true;
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(60,W/H,.25,14000); const tex=makeTextures(r); G.tNoise.value=tex.noise; G.tDetail.value=tex.detail; const sky=new Sky(r), pipe=new Pipeline(r,sky), Q=PRESETS[q.get('q')||'high']; pipe.setPreset(Q,scene); pipe.resize(W,H);
+const world=new World(r,scene); await world.load(tex,f=>window.prog=f); world.view=Q.view; world.detail=Q.detail; world.treeK=Q.trees; world.grass.setDensity(Q.grass); window.T={THREE,world,pipe,cam,sky,r,G,scene};
+window.shot=async(o)=>{ sky.update(o.h??14,o.oc??0,true); scene.environment=sky.env.texture; scene.environmentIntensity=1.75+1.5*G.uNight.value; G.uWet.value=o.wet??0; G.uRain.value=o.rain??0; G.uCloud.value.x=o.cl??.45; pipe.exposure=o.ex??(.72+4.2*G.uNight.value); cam.position.set(...o.p); if(o.agl!==undefined)cam.position.y=world.ground(o.p[0],o.p[2]).y+o.agl; cam.fov=o.fov??60; cam.updateProjectionMatrix(); const t=o.t; cam.lookAt(t[0],o.agl!==undefined?cam.position.y+(t[1]||0):t[1],t[2]); cam.updateMatrixWorld();
+ for(let i=0;i<400;i++){ const n=world.stream(cam.position.x,cam.position.z,8,o.reach??1); const v=world.veg.update(cam,8); if(!n&&!v&&!world.wait.size)break; await new Promise(r=>setTimeout(r,15)); }
+ pipe.first=true; let t0=performance.now(); for(let i=0;i<(o.n??10);i++){ G.uTime.value=(o.time??20)+i*.016; world.update(cam,.016,G.uTime.value); world.lamps(cam); r.info.reset(); pipe.render(scene,cam,.016); } r.getContext().finish(); return {calls:r.info.render.calls,tris:r.info.render.triangles,ms:(performance.now()-t0)/(o.n??10),geoms:r.info.memory.geometries,terr:world.terrain.count}; };
+window.ready=true;
+</script></body></html>
