@@ -15,7 +15,9 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 
 ## What is in it
 
-- **Rossport Island**, 10.24 km on each side: a city with downtown, housing, docks and beach, then highways, farmland, a mountain pass, a race circuit, an airfield and a suspension bridge. Working traffic lights, traffic, parked cars and pedestrians.
+- **The city of Kian**, in the centre of a map 10.24 km on each side. You start downtown. Fifteen districts surround it, including Old Town, Arts Quarter, Eastport Docks and Marina Beach, then a smaller ring of countryside with four towns, a mountain pass, a race circuit and an airfield. Working traffic lights, traffic, parked cars and pedestrians.
+- **Places to go inside**: 20 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
+- **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
 - **27 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip.
 - **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts, tuning) and Garage.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
@@ -29,6 +31,7 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | W A S D or arrows | Drive or walk |
 | Space | Handbrake, jump on foot |
 | F | Get in or out |
+| E | Use a counter, buy a display car, modify in a mod garage |
 | G / M / Esc | Cars / map / settings |
 | C, B | Camera, look back |
 | R | Put the car back on the road |
@@ -45,7 +48,7 @@ WebGL 2 through three.js, with physically based materials, a scattering atmosphe
 
 | Path | Contents |
 | --- | --- |
-| `src/world` | Island generator, roads, buildings, vegetation |
+| `src/world` | City and island generator, roads, buildings, shops, satellite map, vegetation |
 | `src/cars` | Car modeller, specifications, performance data |
 | `src/gfx` | Renderer, sky, effects, showroom |
 | `src/game` | Physics, traffic, people, sound, saved progress |

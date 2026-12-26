@@ -26,7 +26,8 @@ export class Venues {
   at(v, x, z) { return [v.x + v.c * x + v.s * z, v.z - v.s * x + v.c * z]; }
   local(v, X, Z) { const dx = X - v.x, dz = Z - v.z; return [v.c * dx - v.s * dz, v.s * dx + v.c * dz]; }
   get indoor() { return lerp(1.15, 0.27, G.uNight.value); }
-  update(px, pz) { this.imat.envMapIntensity = this.indoor; let b = null, bd = 1e9; for (const v of this.list) { const d = Math.hypot(v.x - px, v.z - pz); v.dist = d; if (d < bd) { bd = d; b = v; } if (!v.grp && d < NEAR && !(b && this.busy)) { if (!this.busy) { this.busy = 1; const t = performance.now(); this.build(v); (this.bt || (this.bt = [])).push([v.t, performance.now() - t]); } } else if (v.grp && d > FAR) this.free(v); } this.busy = 0; this.near = b; return b; }
+  // Builds at most one venue per call, nearest first. Returns how many within r metres are still missing.
+  update(px, pz, r = 220) { this.imat.envMapIntensity = this.indoor; let b = null, bd = 1e9, w = null, wd = NEAR, left = 0; for (const v of this.list) { const d = (v.dist = Math.hypot(v.x - px, v.z - pz)); if (d < bd) { bd = d; b = v; } if (v.grp) { if (d > FAR) this.free(v); } else { if (d < wd) { wd = d; w = v; } if (d < r) left++; } } if (w) { this.build(w); if (wd < r) left--; } this.near = b; return left; }
   // Venue whose floor contains this point, or null
   inside(X, Z) { for (const v of this.live) { if (!v.room || Math.abs(v.x - X) > 45 || Math.abs(v.z - Z) > 45) continue; const [x, z] = this.local(v, X, Z), r = v.room; if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return v; } return null; }
   point(X, Z) { let b = null, bd = 1e9; for (const v of this.live) { if (Math.abs(v.x - X) > 45 || Math.abs(v.z - Z) > 45) continue; for (const p of v.points) { const d = Math.hypot(p.x - X, p.z - Z); if (d < p.r && d < bd) { bd = d; b = p; } } } return b; }
