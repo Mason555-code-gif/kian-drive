@@ -14,12 +14,17 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 
 ## What is in it
 
-- **The city of Kian**, in the centre of a map 10.24 km on each side. You start downtown. Fifteen districts surround it, including Old Town, Arts Quarter, Eastport Docks and Marina Beach, then a smaller ring of countryside with four towns, a mountain pass, a race circuit and an airfield. Working traffic lights, traffic, parked cars and pedestrians.
+- **Main menu**: Play, Racing, Garage, Settings and your account, with menu music and a visualiser that follows it. The Main menu button brings you back from anywhere in the game.
+- **Racing**: time trials on four maps with three tracks each: Tokyo at night, Shanghai at night, San Francisco in the morning and the Swiss Alps in the afternoon. You race your own best time, shown as a ghost car. Use a car from your garage or a loan car. Online racing is shown but locked, for a later version.
+- **Accounts**: register and log in with a username and password to keep your cars, their mods, money and race times. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) to turn on online accounts; until then each account lives on the device it was made on.
+- **Four picture modes**: Low (for phones), Medium, High and Premium. The game asks once on each device and you can change it later in Settings.
+- **The city of Kian**, in the centre of a map 10.24 km on each side, made of districts with different street patterns, landmarks and large parks, then a smaller ring of countryside with four towns, a mountain pass, a race circuit and an airfield. Working traffic lights, traffic, parked cars and pedestrians.
 - **Places to go inside**: 20 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
 - **27 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip.
 - **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts, tuning) and Garage.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
+- **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
 - Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
 - Day and night, four kinds of weather, four cameras, manual or automatic gearbox, gamepad support.
 
@@ -31,7 +36,8 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | Space | Handbrake, jump on foot |
 | F | Get in or out |
 | E | Use a counter, buy a display car, modify in a mod garage |
-| G / M / Esc | Cars / map / settings |
+| G / M / Esc | Cars / map / settings (Esc pauses a race) |
+| T | Radio on or off |
 | C, B | Camera, look back |
 | R | Put the car back on the road |
 | H, L | Horn, headlights |
@@ -46,25 +52,29 @@ Hold the handbrake and steer: the steering sets how far the tail comes out. Let 
 
 ### On a phone
 
-On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, camera, reset and horn above. Tap the radar for the full map.
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, radio, camera, reset and horn above. Tap the radar for the full map.
 
-The picture is drawn to a pixel budget for each quality level and then upscaled to the screen. Auto lowers the resolution only when that makes the game faster, and raises it again when it can. Settings shows the size being drawn and the frame rate. `?touch` in the address forces the phone layout on a computer.
+`?touch` in the address forces the phone layout on a computer.
 
 ## Graphics
 
-WebGL 2 through three.js, with physically based materials, a scattering atmosphere, cascaded shadows, ambient occlusion, screen-space ray-marched reflections, temporal anti-aliasing and bloom. This is not hardware ray tracing, which browsers do not offer. The Auto setting chooses a preset for the graphics chip and then adjusts resolution to hold the frame rate.
+WebGL 2 through three.js, with physically based materials, a scattering atmosphere, cascaded shadows, ambient occlusion, screen-space ray-marched reflections, temporal anti-aliasing and bloom. This is not hardware ray tracing, which browsers do not offer. Each picture mode sets the resolution, shadow detail, view distance and which of these effects run. Settings shows the size being drawn and the frame rate.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
+| `src/race` | Race maps, tracks and time trials |
 | `src/world` | City and island generator, roads, buildings, shops, satellite map, vegetation |
 | `src/cars` | Car modeller, specifications, performance data |
 | `src/gfx` | Renderer, sky, effects, showroom |
-| `src/game` | Physics, traffic, people, sound, saved progress |
-| `src/ui` | HUD, map, Cars window, settings |
+| `src/game` | Physics, traffic, people, sound, music, accounts, saved progress |
+| `src/ui` | Main menu, HUD, map, Cars window, radio, settings |
+| `firestore.rules` | Who may read and write what, for online accounts |
 | `tools` | Checks and picture generation, not needed to play |
 
 `node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
+
+The three songs in `assets/music` belong to their artists and record companies and are not covered by any licence in this repository.
 
 Car names belong to their makers and are used only to identify the vehicles. This project is not affiliated with or endorsed by any manufacturer. three.js is used under the MIT licence.
