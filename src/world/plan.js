@@ -1,6 +1,8 @@
 // Deterministic world plan: heightfield, street grids, highways, buildings, props and the drivable graph.
 import { Noise2, rng, clamp, sat, lerp, smooth, hash2 } from '../math.js';
 import { Grid, RC } from './grid.js';
+import { QUARTERS, makeSite } from './quarters.js';
+import { fitRect } from './fill.js';
 
 export const WORLD = 10240, HALF = 5120, N = 2048, CELL = 5, SEED = 20417;
 export const LAKE = { x: -2650, z: -3720, rx: 400, rz: 270, y: 30 };
@@ -15,15 +17,16 @@ export const coreAt = (u, v) => { let m = 0; for (const [a, b, r, k] of HUBS) m 
 export const DEALERS = { porsche: [420, -330], toyota: [-430, -330], nissan: [-430, 440], maxus: [430, 440], tesla: [900, 60], bmw: [-900, 60], mercedes: [60, -900], ferrari: [60, 900], lamborghini: [900, 880], mclaren: [-900, 880], audi: [900, -880], volkswagen: [-900, -880], honda: [1550, -420], mazda: [-1500, -420], subaru: [-1550, 900], ford: [1550, 520], chevrolet: [1850, -1050], dodge: [-1950, -1150], bugatti: [2250, -1500], koenigsegg: [-2250, 1350] };
 
 // class: half width, lanes per direction, lane width, median half width, shader type, speed limit (m/s)
-export const RC_HWY = 3, RC_RURAL = 4, RC_TRACK = 5, RC_RUNWAY = 6, RC_LINK = 7, RC_STREET = 1, RC_AVENUE = 2, RC_LANE = 8;
+export const RC_HWY = 3, RC_RURAL = 4, RC_TRACK = 5, RC_RUNWAY = 6, RC_LINK = 7, RC_STREET = 1, RC_AVENUE = 2, RC_LANE = 8, RC_ROUND = 9, RC_COBBLE = 10, RC_DRIVE = 11;
 export const CLS = {
   1: { hw: 7, lanes: 1, lw: 3.7, med: 0, v: 13 }, 2: { hw: 11, lanes: 2, lw: 3.4, med: 1.5, v: 17 },
   3: { hw: 11.5, lanes: 2, lw: 3.8, med: 1.5, v: 31 }, 4: { hw: 4.7, lanes: 1, lw: 3.8, med: 0, v: 20 },
   5: { hw: 6.5, lanes: 0, lw: 0, med: 0, v: 40 }, 6: { hw: 22, lanes: 0, lw: 0, med: 0, v: 60 },
   7: { hw: 8.6, lanes: 2, lw: 3.6, med: 0.3, v: 21 }, 8: { hw: 5.5, lanes: 1, lw: 3.6, med: 0, v: 11 },
+  9: { hw: 12, lanes: 2, lw: 4.6, med: -4.6, v: 9 }, 10: { hw: 5, lanes: 1, lw: 3, med: 0, v: 8 }, 11: { hw: 5, lanes: 1, lw: 3.4, med: 0, v: 11 },
 };
 export const PROP = { LAMP: 0, LAMP2: 1, SIGNAL: 2, TREE: 3, HYDRANT: 4, BENCH: 5, BIN: 6, PARKED: 7, STOP: 8, POLE: 9, BALE: 10, TURBINE: 11, SHELTER: 12, PALM: 13, HEDGE: 14, CONTAINER: 15, FENCE: 16, UMBRELLA: 17, BOLLARD: 18, SIGN: 19, ROCK: 20, BARRIER: 21, PLANTER: 22 };
-export const KIND = { GLASS: 0, STONE: 1, BRICK: 2, APART: 3, SHOP: 4, WARE: 5, HOUSE: 6, PARKING: 7, BARN: 8, HANGAR: 9, TANK: 10, ROUND: 11 };
+export const KIND = { GLASS: 0, STONE: 1, BRICK: 2, APART: 3, SHOP: 4, WARE: 5, HOUSE: 6, PARKING: 7, BARN: 8, HANGAR: 9, TANK: 10, ROUND: 11, HAUSS: 12, GABLE: 13, FLAT: 14 };
 
 const n1 = new Noise2(SEED), n2 = new Noise2(SEED + 7), n3 = new Noise2(SEED + 19);
 
@@ -58,7 +61,8 @@ function makeGrids() {
       const id = g.lots.length, l = { i0, j0, i1, j1, type, u0: g.U[i0] + g.uw[i0], u1: g.U[i1 + 1] - g.uw[i1 + 1], v0: g.V[j0] + g.vw[j0], v1: g.V[j1 + 1] - g.vw[j1 + 1], rc: o.majors ? RC : 4, seed: (hash2(i0, j0, o.seed) * 1e6) | 0 };
       g.lots.push(l); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) used[j * g.bw + i] = id; return l;
     };
-    for (const m of o.merge || []) lotOf(...m);
+    if (o.majors) for (const q of QUARTERS) { const zi = o.U.indexOf(0), zj = o.V.indexOf(0), i0 = zi + q.at[0] * 3, j0 = zj + q.at[1] * 4, i1 = zi + q.at[2] * 3 - 1, j1 = zj + q.at[3] * 4 - 1; if (i0 < 0 || j0 < 0 || i1 >= g.bw || j1 >= g.bh) continue; const l = lotOf(i0, j0, i1, j1, 'site'); l.site = g.sites.length; g.sites.push(makeSite(g, l, q, o.zone)); }
+    for (const m of o.merge || []) if (used[m[1] * g.bw + m[0]] < 0 && used[m[3] * g.bw + m[2]] < 0 && used[m[1] * g.bw + m[2]] < 0 && used[m[3] * g.bw + m[0]] < 0) lotOf(...m);
     const inside = (i, j) => i < g.bw && j < g.bh && used[j * g.bw + i] < 0 && g.rad((g.U[i] + g.U[i + 1]) / 2, (g.V[j] + g.V[j + 1]) / 2) <= 0.985;
     for (let j = 0; j < g.bh; j++) for (let i = 0; i < g.bw; i++) {
       if (!inside(i, j)) continue; let i1 = i, j1 = j;
@@ -102,13 +106,16 @@ function venues(g) {
   const ok = { downtown: 1, midtown: 1, lowrise: 1 }, C = g.lots.filter((l) => ok[l.type] && l.u1 - l.u0 > 78 && l.v1 - l.v0 > 62);
   const take = (u, v, type, need, extra) => {
     let b = null, bs = 1e9; for (const l of C) { if (l.taken) continue; const S = g.vw[l.j1 + 1] === 11, N = g.vw[l.j0] === 11, E = g.uw[l.i0] === 11 || g.uw[l.i1 + 1] === 11; let s = Math.hypot((l.u0 + l.u1) / 2 - u, (l.v0 + l.v1) / 2 - v); if (!S && !N) s += need; if (type === 'fuel' && !E) s += 160; if (l.v1 - l.v0 > 150) s += 140; if (s < bs) { bs = s; b = l; } }
+    // blocks of the free-form quarters count too, when the building fits
+    const [fw, fd] = { dealer: [58, 46], fuel: [46, 38], customs: [40, 30] }[type], Q = []; for (const s of g.sites) for (const q of s.blocks) if (!q.venue && !q.isle && SHOPS[q.type]) { const d = Math.hypot(q.c[0] - u, q.c[1] - v) + (s.sw < 4 ? 220 : 60); if (d < bs) Q.push([d, q]); } Q.sort((x, y) => x[0] - y[0]); for (const [d, q] of Q) { const f = fitRect(q, fw, fd); if (f) { q.venue = { t: type, q: f, ...extra }; return q; } void d; }
     if (!b || bs > 900) return null; b.taken = 1; b.type = type; b.face = g.vw[b.j1 + 1] === 11 ? 1 : g.vw[b.j0] === 11 ? -1 : 1; Object.assign(b, extra); return b;
   };
   for (const k in DEALERS) take(DEALERS[k][0], DEALERS[k][1], 'dealer', 260, { brand: k });
   take(-230, 160, 'customs', 200, {}); take(1900, 900, 'customs', 200, {}); take(-2300, -500, 'customs', 200, {});
   for (let a = -3; a <= 3; a++) for (let b = -2; b <= 2; b++) { const u = a * 930 + (b & 1 ? 420 : 0) + 210, v = b * 960 + 230; if (g.rad(u, v) < 0.92) take(u, v, 'fuel', 120, {}); }
-  for (let a = -5; a <= 5; a++) for (let b = -4; b <= 4; b++) { const u = a * 610 + (b & 1 ? 260 : -40), v = b * 590 - 120; if (g.rad(u, v) > 0.93) continue; let q = null, bs = 420; for (const l of g.lots) { if (l.mart || !(l.type === 'midtown' || l.type === 'lowrise')) continue; const s = Math.hypot((l.u0 + l.u1) / 2 - u, (l.v0 + l.v1) / 2 - v); if (s < bs) { bs = s; q = l; } } if (q) q.mart = 1; }
+  for (let a = -5; a <= 5; a++) for (let b = -4; b <= 4; b++) { const u = a * 610 + (b & 1 ? 260 : -40), v = b * 590 - 120; if (g.rad(u, v) > 0.93) continue; let q = null, bs = 420; for (const l of g.lots) { if (l.mart || !(l.type === 'midtown' || l.type === 'lowrise')) continue; const s = Math.hypot((l.u0 + l.u1) / 2 - u, (l.v0 + l.v1) / 2 - v); if (s < bs) { bs = s; q = l; } } for (const y of g.sites) for (const l of y.blocks) { if (l.mart || l.venue || l.isle || !(SHOPS[l.type] || l.type === 'old')) continue; const s = Math.hypot(l.c[0] - u, l.c[1] - v); if (s < bs && fitRect(l, 17, 13)) { bs = s; q = l; } } if (q) q.mart = 1; }
 }
+const SHOPS = { downtown: 1, midtown: 1, lowrise: 1, hauss: 1 };
 
 // ---------------------------------------------------------------- height field
 function buildHeights(grids) {

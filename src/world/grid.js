@@ -1,9 +1,11 @@
 // A warped street grid (the city and each village). Pure functions so worker, physics and tests agree exactly.
 import { Noise2, sat, smooth, hash2 } from '../math.js';
+import { Site } from './site.js';
 
 const wn = new Noise2(911);
 export const CURB = 0.15, RC = 6; // curb height, block corner radius
 
+const GRASS = { park: 1, park1: 1, houses: 1 };
 export class Grid {
   constructor(o) {
     Object.assign(this, o);
@@ -12,6 +14,7 @@ export class Grid {
     this.bw = this.nu - 1; this.bh = this.nv - 1;
     if (!this.lot) this.lot = new Int16Array(this.bw * this.bh).fill(-1); // block -> lot index
     if (!this.lots) this.lots = [];
+    this.sites = (this.sites || []).map((q) => (q instanceof Site ? q : new Site(q))); // quarters with their own street pattern
     this.uR = Math.max(-this.U[0], this.U[this.nu - 1]); this.vR = Math.max(-this.V[0], this.V[this.nv - 1]);
   }
   // Superellipse radius: <1 inside the built-up area.
@@ -39,15 +42,16 @@ export class Grid {
   hasH(i, j) { const a = this.lotAt(i, j - 1), b = this.lotAt(i, j); return i >= 0 && i < this.bw && (a >= 0 || b >= 0) && a !== b; }
   hasV(i, j) { const a = this.lotAt(i - 1, j), b = this.lotAt(i, j); return j >= 0 && j < this.bh && (a >= 0 || b >= 0) && a !== b; }
   find(A, x) { let lo = 0, hi = A.length - 1; if (x < A[0]) return -1; if (x >= A[hi]) return hi; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (A[m] <= x) lo = m; else hi = m; } return lo; }
-  // Surface under (u,v): 0 none, 1 road, 2 sidewalk/yard slab. Returns height via this.outY.
+  // Surface under (u,v): 0 none, 1 road, 2 sidewalk/yard slab, 3 water. Returns height via this.outY and lawns via this.outG.
   surf(u, v) {
     const y = this.h(u, v); this.outY = y;
     const i = this.find(this.U, u), j = this.find(this.V, v), L = this.lotAt(i, j);
     if (L >= 0) {
       const l = this.lots[L];
       if (u > l.u0 && u < l.u1 && v > l.v0 && v < l.v1) {
+        if (l.site !== undefined) { const k = this.sites[l.site].at(u, v); if (!k) return 1; if (k === 3) return 3; this.outY = y + CURB; this.outLot = L; this.outG = k === 2; return 2; }
         const r = l.rc, dx = Math.max(l.u0 + r - u, u - (l.u1 - r), 0), dy = Math.max(l.v0 + r - v, v - (l.v1 - r), 0);
-        if (dx * dx + dy * dy <= r * r || dx === 0 || dy === 0) { this.outY = y + CURB; this.outLot = L; return 2; }
+        if (dx * dx + dy * dy <= r * r || dx === 0 || dy === 0) { this.outY = y + CURB; this.outLot = L; const q = this.majors ? 4.5 : 2.6; this.outG = !!GRASS[l.type] && u > l.u0 + q && u < l.u1 - q && v > l.v0 + q && v < l.v1 - q; return 2; }
       }
       return 1;
     }

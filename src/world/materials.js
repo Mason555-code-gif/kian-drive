@@ -52,7 +52,7 @@ export function groundMaterial() {
       float ty=vX.y, len=vX.x, fl=vX.z, dist=distance(wP,cameraPosition); vec2 xz=wP.xz; float near=smoothstep(110.,12.,dist);
       vec4 n0=texture2D(tNoise,xz*.41), n1=texture2D(tNoise,xz*.047), n2=texture2D(tNoise,xz*.0061); vec4 dt=texture2D(tDetail,xz*.62); vec3 c; float bump=.3, wetK=1.; float lat=vL.x, s=vL.y; float pud=0.;
       vec2 aw=fwidth(vL)*1.15+1e-4;
-      if(ty<9.5||ty>26.5&&ty<27.5){
+      if(ty<9.5||ty>26.5&&ty<27.5||ty>11.5&&ty<12.5||ty>13.5&&ty<14.5){
         float old=n2.r; c=mix(vec3(.034),vec3(.072,.071,.069),smoothstep(.25,.8,old*.75+n1.r*.35)); c*=.80+.4*n0.r; c*=mix(1.,.62+.62*dt.b,near); c+=.035*near*step(.74,n0.g*dt.b*1.25);
         float ck=smoothstep(.022,.0,abs(n1.r-.5+.03*(n0.r-.5)))*smoothstep(.52,.66,n2.b+.1*(n1.g-.5)); c*=1.-.55*ck*smoothstep(160.,30.,dist);
         float hw=ty<1.5?7.:ty<2.5?11.:ty<3.5?11.5:ty<4.5?4.7:ty<5.5?6.5:ty<6.5?22.:ty<7.5?8.6:5.5; float al=abs(lat); vec3 paint=vec3(0.); float pm=0.; float yel=0.;
@@ -70,10 +70,11 @@ export function groundMaterial() {
           else if(ty<7.5){ yel=cov(al-.14,.055,ax)*open; pm=max(pm,cov(al-3.95,.06,ax)*dash(s,9.,3.2,as)*open); pm=max(pm,cov(al-7.55,.07,ax)*open); }
           else { pm=cov(lat,.05,ax)*dash(s,8.,3.,as)*jn*.8; }
           float zb=max(step(.6,d0)*step(d0,3.5),step(.6,d1)*step(d1,3.5)); if(zb>0.){ float z=mod(lat+.55,1.1)-.55; pm=max(pm,cov(z,.29,ax)*step(al,hw-.3)); yel=0.; } if(d1>4.3&&d1<4.75&&lat>.2||d0>4.3&&d0<4.75&&lat<-.2)pm=max(pm,step(al,ty<1.5?4.7:8.3));
-        } else if(ty>20.){ vec2 q=fract(xz.xy*0.); pm=0.; }
+        } else if(ty>11.5&&ty<12.5){ pm=max(cov(lat,.06,aw.x)*dash(s,6.,3.,aw.y),cov(al-11.2,.07,aw.x))*.9; } else if(ty>13.5&&ty<14.5){ c=mix(c,vec3(.15,.128,.105)*(.75+.5*n1.r),.62); pm=cov(al-4.55,.06,aw.x)*.45; }
         float wr=smoothstep(.28,.62,n0.r*.55+n1.r*.6)*.9+.1; wr=mix(wr,.82,smoothstep(20.,120.,dist)); c=mix(c,vec3(.60,.60,.57),pm*wr*.86); c=mix(c,vec3(.56,.36,.045),yel*wr*.9); R=mix(.84,.93,n1.r)-.12*max(pm,yel);
         gRefl=.0;
       } else if(ty<10.){ float al=clamp((abs(lat)-4.)*.3,0.,1.); vec3 g=mix(vec3(.13,.105,.078),vec3(.085,.082,.045),smoothstep(.35,.7,n1.r)); c=g*(.6+.8*n0.r); R=.97; bump=.7; wetK=.3; }
+      else if(ty<13.5){ vec2 q=vL/vec2(.19,.13); float rw=floor(q.y); q.x+=.5*mod(rw,2.)+.35*sin(rw*.7); vec2 f=abs(fract(q)-.5), qa=aw/vec2(.19,.13); float k=smoothstep(.9,.25,max(qa.x,qa.y)), hb=h21(vec2(floor(q.x),rw)), j=max(smoothstep(.36,.48,f.x),smoothstep(.34,.47,f.y)); c=mix(vec3(.105,.098,.09),vec3(.2,.185,.165),n1.r*.7+n0.r*.3)*(.86+.24*n2.r); c*=mix(1.,(.68+.6*hb)*(1.-.62*j),k); vec2 g=(fract(q)-.5)*k; dt.xy=.5+g*j*1.6; R=.78; bump=.9; wetK=.8; }
       else if(ty<20.5){ vec2 q=vL/1.5; vec2 f=abs(fract(q)-.5); vec2 a2=aw/1.5; float j=max(cov(.5-f.x,.012,a2.x),cov(.5-f.y,.012,a2.y)); c=mix(vec3(.27,.262,.245),vec3(.35,.34,.32),h21(floor(q)))*(.72+.45*n1.r)*(.86+.28*n0.r); c*=1.-.5*j; c*=1.-.35*smoothstep(.62,.8,n2.r*.4+n0.g*.35+n1.b*.35); R=.88; bump=.12; }
       else if(ty<21.5){ c=mix(vec3(.052,.098,.022),vec3(.092,.125,.032),n1.r)*(.66+.62*n0.r)*(.72+.5*dt.b); R=1.; bump=.55; wetK=.15; }
       else if(ty<22.5){ vec2 q=vL/vec2(2.4,1.2); q.x+=.5*mod(floor(q.y),2.); vec2 f=abs(fract(q)-.5); float j=max(cov(.5-f.x,.006,aw.x/2.4),cov(.5-f.y,.01,aw.y/1.2)); float hh=h21(floor(q)); c=mix(vec3(.225,.22,.21),vec3(.30,.29,.275),step(.72,hh)*.5+hh*.5)*(.82+.3*n1.r); c*=1.-.45*j; R=.55+.25*n1.r; bump=.06; gRefl=.05; }

@@ -2,6 +2,7 @@ import { buildPlan } from './build.js';
 import { Grid } from './grid.js';
 import { geoTransfer } from '../math.js';
 import { SatPainter, TILE } from './sat.js';
+import { buildSite } from './sitemesh.js';
 import { buildLine, buildGround, buildBuildings } from './mesh.js';
 let sat = null, cv = null, R, lines, grids, juncs;
 const post = (id, g) => postMessage({ id, g }, geoTransfer(g));
@@ -16,5 +17,6 @@ onmessage = (e) => {
     let b = null; try { cv = cv || new OffscreenCanvas(TILE, TILE); const x = cv.getContext('2d'); if (x && sat) { sat.tile(x, m.L, m.i, m.j); b = cv.transferToImageBitmap(); } } catch { b = null; /* the page paints it instead */ } postMessage({ id: m.id, g: b }, b ? [b] : []);
   } else if (m.t === 'line') post(m.id, buildLine(lines[m.l], m.a, m.b, juncs));
   else if (m.t === 'ground') post(m.id, buildGround(grids[m.g], m.c));
+  else if (m.t === 'site') post(m.id, buildSite(grids[m.g], grids[m.g].sites[m.s], m.c));
   else if (m.t === 'bld') post(m.id, buildBuildings(R, m.list, m.lod));
 };

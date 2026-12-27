@@ -1,6 +1,9 @@
 // Second half of the plan: carve roads, paint biomes, fill city blocks, place props, build the driving graph.
 import { Noise2, rng, clamp, sat, lerp, smooth, hash2 } from '../math.js';
 import { CURB } from './grid.js';
+import { fillSite } from './fill.js';
+import { grow, along, lengths } from './network.js';
+import { inPoly } from './site.js';
 import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, coreAt, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
 
 const n3 = new Noise2(SEED + 19), n4 = new Noise2(SEED + 41);
@@ -23,6 +26,8 @@ export function buildPlan(progress = () => {}) {
       if (d > m1) return h; const w = smooth(m1, m0, d); return h < 1 && d > m0 ? lerp(h, g.h(o[0], o[1]) - DROP, w * w) : lerp(h, g.h(o[0], o[1]) - DROP, w);
     });
   }
+  // Park lakes: the land drops away under the water
+  for (const g of grids) for (const s of g.sites) for (const w of s.water) { const P = grow([[...w.p]], 4)[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { g.toWorld(P[i], P[i + 1], o); x0 = Math.min(x0, o[0]); x1 = Math.max(x1, o[0]); z0 = Math.min(z0, o[1]); z1 = Math.max(z1, o[1]); } each(x0, z0, x1, z1, (x, z, h) => { g.toUV(x, z, o); return inPoly(P, o[0], o[1]) ? w.y - 2.6 : h; }); }
   // Marina Beach: wide flat sand between the ring highway and the sea
   each(-3100, 2960, 3000, 3900, (x, z, h) => { const k = smooth(3000, 2500, Math.abs(x)), e = z + 60 * n4.at(x / 340, 4.2); return h < 0.4 ? h : lerp(h, Math.min(h, lerp(2.7, 0.9, smooth(3060, 3330, e))), smooth(2985, 3085, e) * k); });
   progress(0.5);
@@ -101,7 +106,7 @@ export function buildPlan(progress = () => {}) {
   }
   for (let b = 0; b < 64; b++) for (let a = 0; a < 64; a++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) { const h = H[Math.min(b * 32 + j, N - 1) * N + Math.min(a * 32 + i, N - 1)]; if (h < lo) lo = h; if (h > hi) hi = h; } mm[(b * 64 + a) * 2] = lo; mm[(b * 64 + a) * 2 + 1] = hi; }
   const juncs = C.juncs.map((j) => ({ x: j.x, z: j.z, y: j.y, dir: j.dir, i: j.i }));
-  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined, uvf: undefined })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands };
+  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined, uvf: undefined, sites: g.sites.map((s) => ({ ...s, L: undefined, blocks: s.blocks.map((b) => ({ ...b, runs: undefined, fit: undefined })) })) })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands };
   progress(1); return plan;
 }
 
@@ -113,7 +118,17 @@ function fillGrid(g, B, props, lands) {
   const W = (u, v) => { g.toWorld(u, v, p); return p; };
   const put = (kind, u, v, w, d, h, rot, seed, style = 0) => { W(u, v); const x = p[0], z = p[1], a = g.yaw(u, v) + (rot * Math.PI) / 2; B.push(x, g.h(u, v) + CURB, z, a, w, d, h, kind, style, seed % 65536, g.id); };
   const prop = (t, u, v, yaw = 0, s = 1, vr = 0, dy = CURB) => { W(u, v); props.add(t, p[0], g.h(u, v) + dy, p[1], yaw - g.yaw(u, v), s, vr); }; // yaw: three.js Y rotation, 0 faces +v
+  // Signals: which crossings have them, counting streets that come out of the free-form quarters
+  const join = new Map(); for (const s of g.sites) for (const n of s.nodes) if (n.per) { const i = g.U.findIndex((x) => Math.abs(x - n.u) < 0.01), j = g.V.findIndex((x) => Math.abs(x - n.v) < 0.01); if (i >= 0 && j >= 0) { n.g = [i, j]; join.set(j * g.nu + i, (join.get(j * g.nu + i) || 0) + n.e.length); } }
+  g.sig = new Uint8Array(g.nu * g.nv);
+  const deg = (i, j) => g.hasH(i, j) + g.hasH(i - 1, j) + g.hasV(i, j) + g.hasV(i, j - 1) + (join.get(j * g.nu + i) || 0);
+  for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) if (big && deg(i, j) >= 3 && (g.uw[i] === 11 || g.vw[j] === 11 || coreAt(g.U[i], g.V[j]) > 0.02)) g.sig[j * g.nu + i] = 1;
+  for (const ga of g.gates || []) if (big) g.sig[ga[1] * g.nu + ga[0]] = 1;
+  for (const s of g.sites) for (const n of s.nodes) if (n.g && g.sig[n.g[1] * g.nu + n.g[0]]) { n.gs = 1; n.off = g.phase(n.g[0], n.g[1]); }
+  const free = { p, W, B, lands, put: (kind, u, v, w, d, h, nx, ny, seed, style = 0) => { W(u, v); B.push(p[0], g.h(u, v) + CURB, p[1], g.yaw(u, v) + Math.atan2(-nx, ny), w, d, h, kind, style, seed % 65536, g.id); }, prop: (t, u, v, nx, ny, s = 1, vr = 0, dy = CURB) => prop(t, u, v, Math.atan2(nx, ny), s, vr, dy) };
+  const open = (L, u, v) => { const l = g.lots[L]; if (l.site === undefined) return true; const s = g.sites[l.site], k = s.at(u, v); return (k === 1 || k === 2) && !s.open.some((q) => Math.abs((u - q.u) * q.ny - (v - q.v) * q.nx) < q.w / 2 && Math.abs((u - q.u) * q.nx + (v - q.v) * q.ny) < q.d / 2); };
   g.lots.forEach((l, li) => {
+    if (l.site !== undefined) { fillSite(g, g.sites[l.site], free, lands); return; }
     const r = rng(l.seed * 7 + li + g.seed * 1000), w = l.u1 - l.u0, d = l.v1 - l.v0, cu = (l.u0 + l.u1) / 2, cv = (l.v0 + l.v1) / 2, dist = Math.hypot(cu, cv * 1.12);
     let u0 = l.u0 + sw; const u1 = l.u1 - sw, v0 = l.v0 + sw, v1 = l.v1 - sw, iw = u1 - u0, id = v1 - v0;
     const row = (vEdge, rot, depth, minW, maxW, fn) => { let u = u0; while (u < u1 - minW * 0.7) { let bw = minW + r() * (maxW - minW); if (u1 - u - bw < minW) bw = u1 - u; fn(u + bw / 2, vEdge + (rot === 0 ? -1 : 1) * (depth / 2), bw, depth, rot); u += bw; } };
@@ -180,12 +195,8 @@ function fillGrid(g, B, props, lands) {
     }
   });
   // Street furniture, following every surviving road segment
-  g.sig = new Uint8Array(g.nu * g.nv);
-  const deg = (i, j) => g.hasH(i, j) + g.hasH(i - 1, j) + g.hasV(i, j) + g.hasV(i, j - 1);
-  for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) if (big && deg(i, j) >= 3 && (g.uw[i] === 11 || g.vw[j] === 11 || coreAt(g.U[i], g.V[j]) > 0.02)) g.sig[j * g.nu + i] = 1;
-  for (const ga of g.gates || []) if (big) g.sig[ga[1] * g.nu + ga[0]] = 1;
   const r = rng(g.seed + 99);
-  const type0 = (ax, i, j) => { const q = g.lotAt(i, j); return q >= 0 ? g.lots[q].type : 'houses'; };
+  const type0 = (ax, i, j) => { const q = g.lotAt(i, j); return q >= 0 ? (g.lots[q].site !== undefined && g.sites[g.lots[q].site].res ? 'houses' : g.lots[q].type) : 'houses'; };
   const edge = (ax, i, j) => {
     const hw = ax ? g.uw[i] : g.vw[j], A = ax ? g.V[j] : g.U[i], Z = ax ? g.V[j + 1] : g.U[i + 1], cA = ax ? g.vw[j] : g.uw[i], cZ = ax ? g.vw[j + 1] : g.uw[i + 1], c = ax ? g.U[i] : g.V[j];
     const s0 = A + cA + 9, s1 = Z - cZ - 9, at = (s, l) => (ax ? [c + l, s] : [s, c + l]), base = ax ? Math.PI / 2 : 0;
@@ -193,20 +204,20 @@ function fillGrid(g, B, props, lands) {
     const sides = [[-1, ax ? g.lotAt(i - 1, j) : g.lotAt(i, j - 1)], [1, g.lotAt(i, j)]], face = (sd) => (ax ? (sd > 0 ? -Math.PI / 2 : Math.PI / 2) : sd > 0 ? Math.PI : 0);
     for (const [sd, lot] of sides) {
       const has = lot >= 0, n = Math.max(1, Math.round((s1 - s0) / 31));
-      for (let k = 0; k <= n; k++) { if (hw < 11 && (k & 1) === (sd > 0 ? 1 : 0)) continue; const q = at(lerp(s0, s1, k / n), sd * (hw + 0.7)); prop(hw === 11 ? PROP.LAMP2 : PROP.LAMP, q[0], q[1], face(sd), 1, 0, has ? CURB : 0); }
+      for (let k = 0; k <= n; k++) { if (hw < 11 && (k & 1) === (sd > 0 ? 1 : 0)) continue; const q = at(lerp(s0, s1, k / n), sd * (hw + 0.7)); if (has && !open(lot, q[0], q[1])) continue; prop(hw === 11 ? PROP.LAMP2 : PROP.LAMP, q[0], q[1], face(sd), 1, 0, has ? CURB : 0); }
       if (!has) continue;
       const type = g.lots[lot].type; if (!ax && g.lots[lot].face === -sd && (type === 'dealer' || type === 'fuel' || type === 'customs')) continue; // keep forecourts open to the road
-      if (type !== 'industrial') for (let s = s0 + 7; s < s1 - 4; s += 13 + (res ? 6 : 0)) if (r() < (res ? 0.5 : 0.8)) { const q = at(s, sd * (hw + 1.7)); prop(beach ? PROP.PALM : PROP.TREE, q[0], q[1], r() * 6, beach ? 0.9 + r() * 0.3 : 0.55 + r() * 0.25, beach ? 0 : dist < 1000 ? 0 : (r() * 3) | 0); }
-      if (r() < 0.5) { const q = at(s0 - 2, sd * (hw + 0.8)); prop(PROP.HYDRANT, q[0], q[1], 0, 1, 0); }
-      if (!res) { for (let k = 0; k < 2; k++) { const q = at(lerp(s0, s1, r()), sd * (hw + 1.2)); prop(PROP.BIN, q[0], q[1], face(sd), 1, 0); } if (r() < 0.25) { const q = at(lerp(s0, s1, 0.35 + r() * 0.3), sd * (hw + 2.4)); prop(PROP.SHELTER, q[0], q[1], face(sd), 1, 0); } }
-      if (hw >= 7) for (let s = s0 + 4; s < s1 - 4; s += 6.6) if (r() < (res ? 0.22 : 0.45)) { const q = at(s, sd * (hw - 1.15)); prop(PROP.PARKED, q[0], q[1], (ax ? 0 : Math.PI / 2) + (sd > 0 === !!ax ? 0 : Math.PI), 1, (r() * 60) | 0, 0); }
+      if (type !== 'industrial') for (let s = s0 + 7; s < s1 - 4; s += 13 + (res ? 6 : 0)) if (r() < (res ? 0.5 : 0.8)) { const q = at(s, sd * (hw + 1.7)); if (open(lot, q[0], q[1])) prop(beach ? PROP.PALM : PROP.TREE, q[0], q[1], r() * 6, beach ? 0.9 + r() * 0.3 : 0.55 + r() * 0.25, beach ? 0 : dist < 1000 ? 0 : (r() * 3) | 0); }
+      if (r() < 0.5) { const q = at(s0 - 2, sd * (hw + 0.8)); if (open(lot, q[0], q[1])) prop(PROP.HYDRANT, q[0], q[1], 0, 1, 0); }
+      if (!res) { for (let k = 0; k < 2; k++) { const q = at(lerp(s0, s1, r()), sd * (hw + 1.2)); if (open(lot, q[0], q[1])) prop(PROP.BIN, q[0], q[1], face(sd), 1, 0); } if (r() < 0.25) { const q = at(lerp(s0, s1, 0.35 + r() * 0.3), sd * (hw + 2.4)); if (open(lot, q[0], q[1])) prop(PROP.SHELTER, q[0], q[1], face(sd), 1, 0); } }
+      if (hw >= 7) for (let s = s0 + 4; s < s1 - 4; s += 6.6) if (r() < (res ? 0.22 : 0.45)) { const q = at(s, sd * (hw - 1.15)), qa = at(s - 3.6, sd * (hw + 0.9)), qb = at(s + 3.6, sd * (hw + 0.9)); if (open(lot, qa[0], qa[1]) && open(lot, qb[0], qb[1])) prop(PROP.PARKED, q[0], q[1], (ax ? 0 : Math.PI / 2) + (sd > 0 === !!ax ? 0 : Math.PI), 1, (r() * 60) | 0, 0); }
     }
     // Signals / stop signs for both approaches (right-hand traffic)
     for (const e of [0, 1]) {
       const ni = ax ? i : i + e, nj = ax ? j + e : j, dir = e ? 1 : -1, crossHw = ax ? g.vw[nj] : g.uw[ni], sg = g.sig[nj * g.nu + ni], c0 = ax ? g.V[nj] : g.U[ni];
       const rs = ax ? -dir : dir; // lateral sign of the driver's right-hand side
       const yaw = ax ? (dir > 0 ? Math.PI : 0) : dir > 0 ? -Math.PI / 2 : Math.PI / 2; // face the driver
-      if (sg) { const q = at(c0 + dir * (crossHw + 1.2), rs * (hw + 1.1)); prop(PROP.SIGNAL, q[0], q[1], yaw, hw === 11 ? 1 : 0.8, g.phase(ni, nj) + (ax ? 100 : 0), CURB); }
+      if (sg) { const q = at(c0 + dir * (crossHw + 1.2), rs * (hw + 1.1)), L = g.lotAt(g.find(g.U, q[0]), g.find(g.V, q[1])); if (L >= 0 && !open(L, q[0], q[1])) { const f = at(c0 - dir * (crossHw + 3.2), rs * (hw + 1.1)); if (open(rs > 0 === true ? sides[1][1] : sides[0][1], f[0], f[1])) { q[0] = f[0]; q[1] = f[1]; } else continue; } prop(PROP.SIGNAL, q[0], q[1], yaw, hw === 11 ? 1 : 0.8, g.phase(ni, nj) + (ax ? 100 : 0), CURB); }
       else if (deg(ni, nj) >= 3) { const q = at(c0 - dir * (crossHw + 3.2), rs * (hw + 0.7)); prop(PROP.STOP, q[0], q[1], yaw, 1, 0); }
     }
   };
@@ -258,8 +269,11 @@ function buildGraph(grids, C) {
   for (const g of grids) {
     const used = (i, j) => g.hasH(i, j) || g.hasH(i - 1, j) || g.hasV(i, j) || g.hasV(i, j - 1);
     for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) if (used(i, j)) { g.toWorld(g.U[i], g.V[j], p); node(p[0], g.h(g.U[i], g.V[j]), p[1], g.sig[j * g.nu + i], g.phase(i, j), g.id + ':' + i + ':' + j); }
-    const seg = (i0, j0, i1, j1, hw, ax) => { const P = [], n = 9; for (let k = 0; k < n; k++) { const u = lerp(g.U[i0], g.U[i1], k / (n - 1)), v = lerp(g.V[j0], g.V[j1], k / (n - 1)); g.toWorld(u, v, p); P.push([p[0], g.h(u, v), p[1]]); } edge(key.get(g.id + ':' + i0 + ':' + j0), key.get(g.id + ':' + i1 + ':' + j1), hw === 11 ? RC_AVENUE : hw === 7 ? RC_STREET : RC_LANE, hw, P, ax); };
+    // Side streets of the free-form quarters that meet an avenue between two crossings
+    const tees = new Map(); for (const s of g.sites) for (const n of s.nodes) { if (n.g) { n.id = key.get(g.id + ':' + n.g[0] + ':' + n.g[1]); continue; } g.toWorld(n.u, n.v, p); n.id = node(p[0], g.h(n.u, n.v), p[1], n.sig || 0, n.off || 0); const N = nodes[n.id]; if (n.flow) N.flow = 1; if (n.per) { const h = n.per < 3; N.tee = h ? 1 : 2; const i = h ? g.find(g.U, n.u) : g.U.findIndex((x) => Math.abs(x - n.u) < 0.01), j = h ? g.V.findIndex((x) => Math.abs(x - n.v) < 0.01) : g.find(g.V, n.v), k = (h ? 'h' : 'v') + i + ':' + j; if (!tees.has(k)) tees.set(k, []); tees.get(k).push([h ? n.u : n.v, n.id]); } }
+    const seg = (i0, j0, i1, j1, hw, ax) => { const cut = [[ax ? g.V[j0] : g.U[i0], key.get(g.id + ':' + i0 + ':' + j0)], ...(tees.get((ax ? 'v' : 'h') + i0 + ':' + j0) || []).sort((a, b) => a[0] - b[0]), [ax ? g.V[j1] : g.U[i1], key.get(g.id + ':' + i1 + ':' + j1)]]; for (let q = 0; q < cut.length - 1; q++) { const P = [], n = cut.length > 2 ? 6 : 9; for (let k = 0; k < n; k++) { const x = lerp(cut[q][0], cut[q + 1][0], k / (n - 1)), u = ax ? g.U[i0] : x, v = ax ? x : g.V[j0]; g.toWorld(u, v, p); P.push([p[0], g.h(u, v), p[1]]); } edge(cut[q][1], cut[q + 1][1], hw === 11 ? RC_AVENUE : hw === 7 ? RC_STREET : RC_LANE, hw, P, ax); } };
     for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) { if (g.hasH(i, j)) seg(i, j, i + 1, j, g.vw[j], 0); if (g.hasV(i, j)) seg(i, j, i, j + 1, g.uw[i], 1); }
+    for (const s of g.sites) for (const e of s.roads) { const S = lengths(e.p), n = Math.max(2, Math.ceil(e.len / 9) + 1), P = []; for (let k = 0; k < n; k++) { const [u, v] = along(e.p, S, (e.len * k) / (n - 1)); g.toWorld(u, v, p); P.push([p[0], g.h(u, v), p[1]]); } edge(s.nodes[e.a].id, s.nodes[e.b].id, e.cls, e.hw, P, e.ax[0]); const E = edges[edges.length - 1]; E.ax = e.ax; E.cut = e.cut; if (e.one) E.one = 1; }
   }
   const jn = new Map(); C.juncs.forEach((j, i) => jn.set(j, node(j.x, j.y, j.z, 1, (i * 7) % 26))); C.frees.forEach((f) => jn.set(f, node(f.x, f.y, f.z, 0, 0)));
   const id = (e) => (e.grid ? key.get(e.grid.id + ':' + e.i + ':' + e.j) : jn.get(e));
