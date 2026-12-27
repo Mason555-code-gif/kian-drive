@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function okName(n) { return n is string && n.matches('^[A-Za-z0-9_.-]{3,20}$'); }
+
+    // One document per taken username. Anyone may look up a single name to log in; nobody can list them.
+    match /names/{key} {
+      function mine() { return request.auth != null && request.resource.data.uid == request.auth.uid && request.resource.data.alias == request.auth.token.email; }
+      function shape() { return request.resource.data.keys().hasOnly(['uid', 'alias', 'name']) && okName(request.resource.data.name) && request.resource.data.name.lower() == key; }
+      // the owner's player document must carry the same name once the write is done, so nobody can hold two names
+      function held() { return getAfter(/databases/$(db)/documents/players/$(request.auth.uid)).data.name == request.resource.data.name; }
+      allow get: if true;
+      allow create: if mine() && shape() && held();
+      allow update: if mine() && shape() && held() && resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // One document per player: the name and the saved game. Only the player can read or change it.
+    match /players/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function shape() { return request.resource.data.keys().hasOnly(['name', 'save']) && okName(request.resource.data.name) && request.resource.data.save is string && request.resource.data.save.size() < 600000; }
+      function claims(n) { return getAfter(/databases/$(db)/documents/names/$(n.lower())).data.uid == uid; }
+      allow get: if owner();
+      allow create: if owner() && shape() && claims(request.resource.data.name);
+      allow update: if owner() && shape() && (request.resource.data.name == resource.data.name
+        || (claims(request.resource.data.name) && (request.resource.data.name.lower() == resource.data.name.lower() || !existsAfter(/databases/$(db)/documents/names/$(resource.data.name.lower())))));
+      allow delete: if owner() && !existsAfter(/databases/$(db)/documents/names/$(resource.data.name.lower()));
+    }
+  }
+}

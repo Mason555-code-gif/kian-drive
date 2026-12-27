@@ -3,26 +3,34 @@ import * as THREE from 'three';
 import { G, Pass, rt } from './core.js';
 import { LUTFN, CLOUDFN } from './sky.js';
 
+// The four levels a player can pick. cap: most pixels on the canvas; dpr: how much of a dense screen is used; ss: drawn larger than the screen and scaled down.
+// sm: shadow map; tex: surface textures; probe: reflections on the car; ao, ssr: samples for contact shadows and ray-marched reflections.
 export const PRESETS = {
-  low: { label: 'Low', scale: 0.8, dpr: 1, ao: 0, ssr: 0, taa: false, casc: 2, sm: 1024, probe: 0, grass: 0, trees: 0.45, view: 0.55, mb: false, rays: false, detail: 0.5, traffic: 14, peds: 0 },
-  medium: { label: 'Medium', scale: 0.85, dpr: 1, ao: 6, ssr: 0, taa: true, casc: 2, sm: 1536, probe: 96, grass: 0.4, trees: 0.7, view: 0.75, mb: true, rays: true, detail: 0.75, traffic: 22, peds: 24 },
-  high: { label: 'High', scale: 1, dpr: 1, ao: 9, ssr: 22, taa: true, casc: 3, sm: 2048, probe: 128, grass: 0.8, trees: 1, view: 1, mb: true, rays: true, detail: 1, traffic: 30, peds: 44 },
-  ultra: { label: 'Ultra RT', scale: 1, dpr: 1.5, ao: 14, ssr: 40, taa: true, casc: 3, sm: 3072, probe: 256, grass: 1.3, trees: 1.25, view: 1.35, mb: true, rays: true, detail: 1.4, traffic: 40, peds: 70 },
+  low: { label: 'Low', cap: 2.1e6, scale: 0.8, dpr: 1, ss: 1, ao: 0, ssr: 0, taa: false, casc: 2, sm: 1024, tex: 512, probe: 0, grass: 0, trees: 0.45, view: 0.55, mb: false, rays: false, detail: 0.5, traffic: 14, peds: 0, show: [1, 0, 1024] },
+  medium: { label: 'Medium', cap: 3.7e6, scale: 1, dpr: 1, ss: 1, ao: 8, ssr: 0, taa: true, casc: 3, sm: 2048, tex: 1024, probe: 128, grass: 0.5, trees: 0.8, view: 0.85, mb: true, rays: true, detail: 0.85, traffic: 24, peds: 28, show: [1.5, 4, 2048] },
+  high: { label: 'High', cap: 6e6, scale: 1, dpr: 1.5, ss: 1, ao: 12, ssr: 28, taa: true, casc: 3, sm: 3072, tex: 1024, probe: 256, grass: 1, trees: 1.1, view: 1.15, mb: true, rays: true, detail: 1.2, traffic: 32, peds: 50, show: [2, 4, 4096] },
+  premium: { label: 'Premium', cap: 8.3e6, scale: 1, dpr: 2, ss: 1.25, ao: 18, ssr: 48, taa: true, casc: 3, sm: 4096, tex: 2048, probe: 512, grass: 1.6, trees: 1.4, view: 1.6, mb: true, rays: true, detail: 1.7, traffic: 44, peds: 80, show: [2, 8, 4096] },
 };
+export const ORDER = ['low', 'medium', 'high', 'premium'];
 
 // Touch-first devices get their own levels: a pixel budget for the 3D picture that stays sharp on a small dense screen, paid for with shorter views and smaller crowds.
 export const TOUCH = typeof matchMedia === 'function' && (matchMedia('(pointer:coarse)').matches || /[?&]touch\b/.test(location.search));
 const PHONE = {
-  low: { px: 0.5e6, sm: 1024, view: 0.5, trees: 0.4, detail: 0.5, traffic: 10 },
-  medium: { px: 0.9e6, ao: 5, sm: 1024, probe: 64, grass: 0, trees: 0.5, view: 0.62, detail: 0.7, traffic: 14, peds: 10, mb: false, rays: false },
-  high: { px: 1.25e6, ao: 7, ssr: 0, casc: 2, sm: 1536, probe: 96, grass: 0.4, trees: 0.7, view: 0.8, detail: 0.85, traffic: 20, peds: 22, mb: false },
-  ultra: { px: 1.8e6, ao: 9, ssr: 20, sm: 2048, probe: 128, grass: 0.8, trees: 1, view: 1, detail: 1, traffic: 26, peds: 34, mb: false },
+  low: { cap: 3e6, px: 0.55e6, sm: 1024, view: 0.5, trees: 0.4, detail: 0.5, traffic: 10 },
+  medium: { cap: 3e6, px: 1.05e6, ao: 6, casc: 2, sm: 1536, tex: 512, probe: 96, grass: 0.2, trees: 0.6, view: 0.68, detail: 0.75, traffic: 15, peds: 12, mb: false, rays: false, show: [1.5, 2, 1024] },
+  high: { cap: 3.6e6, px: 1.7e6, ao: 8, ssr: 0, sm: 2048, probe: 128, grass: 0.5, trees: 0.85, view: 0.9, detail: 1, traffic: 21, peds: 26, mb: false, show: [2, 4, 2048] },
+  premium: { cap: 4.4e6, px: 2.8e6, ss: 1, ao: 10, ssr: 24, sm: 3072, tex: 1024, probe: 256, grass: 1, trees: 1.1, view: 1.15, detail: 1.25, traffic: 28, peds: 40, mb: false, show: [2.5, 4, 2048] },
 };
 if (TOUCH) for (const k in PHONE) Object.assign(PRESETS[k], PHONE[k]);
+// The level suggested to somebody opening the game for the first time, from the graphics chip's name.
+export function recommend(gl) {
+  const x = gl && gl.getExtension('WEBGL_debug_renderer_info'), n = gl ? String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : ''; if (TOUCH) return /Apple|Adreno[^\d]*(6[4-9]|7[3-9]|8)\d|Mali-G(7[1-9]|[67][12]\d)|Immortalis|Xclipse/i.test(n) ? 'medium' : 'low';
+  if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/RTX [45]0[89]0|RX 90[78]0|RX 7900/i.test(n)) return 'premium'; if (/RTX|RX [67]\d{3}|RX 9\d{3}|Radeon Pro|M[1-9] (Pro|Max|Ultra)|Arc.*[AB][57]\d0/i.test(n)) return 'high'; if (/GTX 1[06]|GTX 9|RX [45]\d{2}|Apple M|Arc|Iris.*Xe|Radeon.*(7[68]0M|8[89]0M)|Apple GPU/i.test(n)) return 'medium'; return /Intel|UHD|HD Graphics|Mali|Adreno|Vega|Radeon.*Graphics/i.test(n) ? 'low' : 'medium';
+}
 // Canvas size and the share of it the 3D picture is drawn at, for a page of w x h CSS pixels. The rest is made up by the edge-aware upscaler.
 export function sizing(q, w, h) {
-  const real = devicePixelRatio || 1, cap = TOUCH ? 3e6 : 3.4e6, out = Math.max(1, Math.min(real, 2, Math.sqrt(cap / (w * h)))), W = Math.round(w * out), H = Math.round(h * out);
-  return { out, W, H, k: q.px ? Math.min(1, Math.sqrt(q.px / (W * H))) : Math.min(1, (q.scale * Math.min(real, q.dpr)) / out) };
+  const real = devicePixelRatio || 1, out = Math.max(1, Math.min(real * q.ss, 2.5, Math.sqrt(q.cap / (w * h)))), W = Math.round(w * out), H = Math.round(h * out);
+  return { out, W, H, k: q.px ? Math.min(1, Math.sqrt(q.px / (W * H))) : Math.min(1, (q.scale * Math.min(real, q.dpr) * q.ss) / out) };
 }
 
 const VIEW = /* glsl */`
@@ -61,11 +69,11 @@ export class Pipeline {
       for(float i=0.;i<uN;i++){ vec2 uv=a+dl*t; float ds=texture(tDepth,uv).r; float rz=-(z0+(z1-z0)*t)/(k0+(k1-k0)*t),sz=linZ(ds); float pz=-(z0+(z1-z0)*pt)/(k0+(k1-k0)*pt); float th=max(abs(rz-pz)*1.4,.25+sz*.012); if(!ISSKY(ds)&&rz>sz&&rz-sz<th){hit=true;break;} pt=t; t+=st; if(t>cl)break; }
       if(!hit){o=vec4(0.);return;} float lo=pt,hi=t; for(int i=0;i<5;i++){ float m=(lo+hi)*.5; vec2 uv=a+dl*m; float rz=-(z0+(z1-z0)*m)/(k0+(k1-k0)*m),sz=linZ(texture(tDepth,uv).r); if(rz>sz)hi=m; else lo=m; }
       vec2 uv=a+dl*hi; vec2 ed=smoothstep(vec2(.5),vec2(.38),abs(uv-.5)); vec3 c2=min(texture(tCol,uv).rgb,vec3(24.)); o=vec4(c2,ed.x*ed.y*smoothstep(420.,250.,z)*smoothstep(.55,.2,r.z)); }`, { ...U, uN: { value: 24 }, uWet: G.uWet }, D);
-    this.pRes = new Pass(VIEW + LUTFN + `uniform sampler2D tNoise;` + CLOUDFN + `uniform sampler2D tCol,tBuf,tAO,tSSR; uniform vec3 uSun,uTSun,uCam; uniform vec2 uRes; uniform float uNight,uFog,uAOk,uSSRk,uTime,uRain;
+    this.pRes = new Pass(VIEW + LUTFN + `uniform sampler2D tNoise;` + CLOUDFN + `uniform sampler2D tCol,tBuf,tAO,tSSR; uniform vec3 uSun,uTSun,uCam; uniform vec2 uRes; uniform float uNight,uFog,uAOk,uSSRk,uTime,uRain; uniform vec3 uGlow;
     float hs(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
     void main(){ float d=texture(tDepth,vUv).r; vec4 q=uIP*vec4(vUv*2.-1.,NZ(d>0.?d:1e-7),1.); vec3 vd=normalize(q.xyz/q.w); vec3 dir=normalize(mat3(uIV)*vd); vec3 c;
       if(ISSKY(d)){ vec3 up=skyLUT(vec3(0.,1.,0.)); vec3 s=skyLUT(vec3(dir.x,max(dir.y,-.012),dir.z));
-        if(uNight>.01){ vec3 sd=dir*190.; vec3 id=floor(sd); float st=hs(id); vec3 f=fract(sd)-.5; float tw=.7+.3*sin(uTime*3.+st*90.); s+=step(.9965,st)*smoothstep(.28,.0,length(f))*uNight*uNight*.05*tw*smoothstep(0.,.25,dir.y)*(.4+st); s+=vec3(.0028,.0038,.0068)*uNight+vec3(.011,.0062,.0028)*uNight*exp(-max(dir.y,0.)*9.); vec3 md=normalize(vec3(-uTSun.x*.7,max(.35,-uTSun.y),.45)); float m=dot(dir,md); s+=vec3(.9,.95,1.)*(smoothstep(.99985,.99992,m)*.55+pow(max(m,0.),900.)*.02)*uNight; }
+        if(uNight>.01){ vec3 sd=dir*190.; vec3 id=floor(sd); float st=hs(id); vec3 f=fract(sd)-.5; float tw=.7+.3*sin(uTime*3.+st*90.); s+=step(.9965,st)*smoothstep(.28,.0,length(f))*uNight*uNight*.05*tw*smoothstep(0.,.25,dir.y)*(.4+st); s+=vec3(.0028,.0038,.0068)*uNight+vec3(.011,.0062,.0028)*uNight*exp(-max(dir.y,0.)*9.)+uGlow*uNight*(exp(-max(dir.y,0.)*4.5)*1.7+.12); vec3 md=normalize(vec3(-uTSun.x*.7,max(.35,-uTSun.y),.45)); float m=dot(dir,md); s+=vec3(.9,.95,1.)*(smoothstep(.99985,.99992,m)*.55+pow(max(m,0.),900.)*.02)*uNight; }
         float mu=dot(dir,normalize(uTSun)); float disc=smoothstep(.99994,.99998,mu)*step(-.06,uTSun.y); vec4 k=clouds(dir,uCam,uSun,up*1.35+vec3(.004,.004,.005)*uNight); s+=uSunCol*(1.-uNight)*(disc*42.+pow(max(mu,0.),1400.)*.6)*(1.-k.a); c=mix(s,k.rgb,k.a*smoothstep(0.,.03,dir.y)); o=vec4(c,1.); return; }
       c=texture(tCol,vUv).rgb; vec4 b=texture(tBuf,vUv); vec3 p=viewPos(vUv,d); float dist=length(p);
       #ifdef AO
@@ -74,8 +82,8 @@ export class Pipeline {
       #ifdef SSR
       if(b.z>.03){ vec4 r=texture(tSSR,vUv); c=mix(c,r.rgb,min(b.z,1.)*r.a*uSSRk); }
       #endif
-      float y0=uCam.y,y1=y0+dir.y*dist,H=420.; float dy=y1-y0; float od=uFog*dist*(abs(dy)>.5?H*(exp(-y0/H)-exp(-y1/H))/dy:exp(-y0/H)); vec3 T=exp(-od*vec3(.78,1.,1.3)); vec3 fc=skyLUT(normalize(vec3(dir.x,max(dir.y,0.)*.6+.035,dir.z))); fc=mix(fc,vec3(dot(fc,vec3(.33))),clamp(uFog*900.-.25,0.,.8)); fc+=vec3(.0035,.0042,.0065)*uNight+vec3(.007,.0042,.002)*uNight; c=c*T+fc*(1.-T); o=vec4(max(c,vec3(0.)),1.); }`,
-    { ...U, tSky: { value: sky.lut.texture }, tNoise: G.tNoise, uCloud: G.uCloud, uSunCol: { value: sky.sunCol }, uSun: { value: sky.sunDir }, uTSun: { value: new THREE.Vector3(0, 1, 0) }, uCam: G.uCam, tAO: { value: null }, tSSR: { value: null }, uNight: G.uNight, uFog: { value: 1 / 9000 }, uAOk: { value: 1 }, uSSRk: { value: 1 }, uRain: G.uRain }, { ...D });
+      float y0=uCam.y,y1=y0+dir.y*dist,H=420.; float dy=y1-y0; float od=uFog*dist*(abs(dy)>.5?H*(exp(-y0/H)-exp(-y1/H))/dy:exp(-y0/H)); vec3 T=exp(-od*vec3(.78,1.,1.3)); vec3 fc=skyLUT(normalize(vec3(dir.x,max(dir.y,0.)*.6+.035,dir.z))); fc=mix(fc,vec3(dot(fc,vec3(.33))),clamp(uFog*900.-.25,0.,.8)); fc+=vec3(.0035,.0042,.0065)*uNight+vec3(.007,.0042,.002)*uNight+uGlow*uNight*.8; c=c*T+fc*(1.-T); o=vec4(max(c,vec3(0.)),1.); }`,
+    { ...U, tSky: { value: sky.lut.texture }, tNoise: G.tNoise, uCloud: G.uCloud, uSunCol: { value: sky.sunCol }, uSun: { value: sky.sunDir }, uTSun: { value: new THREE.Vector3(0, 1, 0) }, uCam: G.uCam, tAO: { value: null }, tSSR: { value: null }, uNight: G.uNight, uFog: { value: 1 / 9000 }, uGlow: G.uGlow, uAOk: { value: 1 }, uSSRk: { value: 1 }, uRain: G.uRain }, { ...D });
     this.pTAA = new Pass(VIEW + `uniform sampler2D tCur,tHist,tBuf; uniform mat4 uIVP,uVPu,uPVP,uCar; uniform vec2 uRes; uniform float uReset;
     vec3 yc(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); } vec3 cy(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
     vec3 tm(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); } vec3 itm(vec3 c){ return c/max(1e-3,1.-max(c.r,max(c.g,c.b))); }

@@ -20,7 +20,7 @@ function quadN(g, p, n, uv, A, B, e, f, k) {
 export function lineChunks(L) { const n = L.p.length / 4, C = 48, out = []; for (let i = 0; i < (L.closed ? n : n - 1); i += C) out.push([i, Math.min(i + C, L.closed ? n : n - 1)]); return out; }
 
 export function buildLine(L, i0, i1, juncs) {
-  const g = new Geo(4096, 8192), P = L.p, n = P.length / 4, hw = L.hw, rows = [], type = L.taxi ? S.PLAIN : L.cls;
+  const g = new Geo(4096, 8192), P = L.p, n = P.length / 4, hw = L.hw, rows = [], R = L.race, type = R ? R.surf : L.taxi ? S.PLAIN : L.cls, E = R ? R.fin : L.len;
   const at = (i) => { i = L.closed ? (i + n) % n : clamp(i, 0, n - 1); return i; };
   const Z = [0, 0, 0, 0];
   const frame = (i) => { const a = at(i - 1) * 4, b = at(i + 1) * 4; let dx = P[b] - P[a], dz = P[b + 2] - P[a + 2]; const l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l, dx / l, dz / l, (P[b + 1] - P[a + 1]) / l]; };
@@ -29,8 +29,8 @@ export function buildLine(L, i0, i1, juncs) {
     const k = at(i) * 4, f = frame(i), x = P[k], y = P[k + 1], z = P[k + 2], s = i === n && L.closed ? L.len : P[k + 3], fl = L.br[at(i)], nl = Math.hypot(f[4], 1), nx = (-f[2] * f[4]) / nl, ny = 1 / nl, nz = (-f[3] * f[4]) / nl;
     // Flare open ends into the road they meet
     const de = L.closed ? 99 : Math.min(i, n - 1 - i) * 8, fw = L.cls === RC_LINK || L.cls === 4 ? 7 * smooth(26, 8, de) : 0, w = hw + fw, m = mouths.some((q) => Math.abs(q - at(i)) <= 2) ? 1 : 0;
-    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, y + dy, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, L.len, t, m + (L.closed ? 0 : 8));
-    const br = fl & 1; row.push(V(-w - 2.6, br ? -0.02 : -0.95, S.SHOULDER), V(-w, 0, S.SHOULDER), V(-w, 0, type), V(-w * 0.5, 0.0, type), V(0, 0.0, type), V(w * 0.5, 0.0, type), V(w, 0, type), V(w, 0, S.SHOULDER), V(w + 2.6, br ? -0.02 : -0.95, S.SHOULDER));
+    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, y + dy, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, E, t, R ? hw : m + (L.closed ? 0 : 8));
+    const br = fl & 1, sw = R ? R.sw : 2.6, sy = br ? -0.02 : R ? R.sy : -0.95, SH = R ? R.sh : S.SHOULDER; row.push(V(-w - sw, sy, SH), V(-w, 0, SH), V(-w, 0, type), V(-w * 0.5, 0.0, type), V(0, 0.0, type), V(w * 0.5, 0.0, type), V(w, 0, type), V(w, 0, SH), V(w + sw, sy, SH));
     rows.push(row);
     if (i > i0) { const a = rows[rows.length - 2]; for (const c of [0, 2, 3, 4, 5, 7]) g.quad(a[c], a[c + 1], row[c + 1], row[c]); }
   }
@@ -41,17 +41,17 @@ export function buildLine(L, i0, i1, juncs) {
     const strip = (l0, y0, l1, y1, nl, nyy, t) => quadN(g, [pt(A, ka, l0, y0), pt(B, kb, l0, y0), pt(B, kb, l1, y1), pt(A, ka, l1, y1)], [A[0] * nl, nyy, A[1] * nl], [[0, s0], [0, s1], [1, s1], [1, s0]], Z, Z, L.len, t, 0);
     for (const sd of [-1, 1]) if (both & (sd < 0 ? 2 : 4)) {
       const e = sd * (hw + 0.75);
-      if (both & 1) { strip(e - sd * 0.2, -0.1, e - sd * 0.12, 0.92, -sd, 0.1, S.BARRIER); strip(e - sd * 0.12, 0.92, e + sd * 0.25, 0.92, 0, 1, S.BARRIER); strip(e + sd * 0.25, 0.92, e + sd * 0.25, -1.7, sd, 0, S.BARRIER); }
+      if (both & 1 || both & (sd < 0 ? 16 : 32)) { const bs = R && R.bs ? R.bs : S.BARRIER, lo = both & 1 ? -1.7 : -0.9; if (bs !== S.BARRIER) { strip(e - sd * 0.2, -0.1, e - sd * 0.12, 0.92, -sd, 0.1, bs); strip(e - sd * 0.12, 0.92, e + sd * 0.25, 0.92, 0, 1, bs); strip(e + sd * 0.25, 0.92, e + sd * 0.25, lo, sd, 0, bs); continue; } if (lo > -1) { strip(e - sd * 0.2, -0.1, e - sd * 0.12, 0.92, -sd, 0.1, S.BARRIER); strip(e - sd * 0.12, 0.92, e + sd * 0.25, 0.92, 0, 1, S.BARRIER); strip(e + sd * 0.25, 0.92, e + sd * 0.25, lo, sd, 0, S.BARRIER); continue; } strip(e - sd * 0.2, -0.1, e - sd * 0.12, 0.92, -sd, 0.1, S.BARRIER); strip(e - sd * 0.12, 0.92, e + sd * 0.25, 0.92, 0, 1, S.BARRIER); strip(e + sd * 0.25, 0.92, e + sd * 0.25, -1.7, sd, 0, S.BARRIER); }
       else { strip(e, 0.42, e, 0.76, -sd, 0, S.RAIL); strip(e + sd * 0.07, 0.42, e + sd * 0.07, 0.76, sd, 0, S.RAIL); strip(e, 0.76, e + sd * 0.07, 0.76, 0, 1, S.RAIL);
         for (const t of [0, 0.5]) { const q = pt(A, ka, e + sd * 0.12, 0), q2 = pt(B, kb, e + sd * 0.12, 0), x = lerp(q[0], q2[0], t), y = lerp(q[1], q2[1], t), z = lerp(q[2], q2[2], t); for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) quadN(g, [[x + nx * 0.06 - nz * 0.06, y - 0.6, z + nz * 0.06 + nx * 0.06], [x + nx * 0.06 + nz * 0.06, y - 0.6, z + nz * 0.06 - nx * 0.06], [x + nx * 0.06 + nz * 0.06, y + 0.72, z + nz * 0.06 - nx * 0.06], [x + nx * 0.06 - nz * 0.06, y + 0.72, z + nz * 0.06 + nx * 0.06]], [nx, 0, nz], [[0, 0], [0, 0], [0, 1], [0, 1]], Z, Z, 0, S.RAIL, 0); } }
     }
     if (both & 8) { for (const sd of [-1, 1]) { strip(sd * 0.32, 0, sd * 0.14, 0.3, sd, 0.4, S.BARRIER); strip(sd * 0.14, 0.3, sd * 0.09, 0.88, sd, 0.05, S.BARRIER); } strip(-0.09, 0.88, 0.09, 0.88, 0, 1, S.BARRIER); }
     if (both & 1) {
       const e = hw + 1; strip(-e, -1.7, e, -1.7, 0, -1, S.BARRIER);
-      const every = L.bridgeName ? 16 : 5; if (a % every === 0) pillar(g, pt(A, ka, 0, -1.7), A, hw * 0.72, L.bridgeName ? 3 : 1.6);
+      const sp = R && R.spans.find((q) => a > q.a && a < q.b), every = L.bridgeName ? 16 : R ? 10 : 5; if (a % every === 0 && !sp) pillar(g, pt(A, ka, 0, -1.7), A, hw * 0.72, L.bridgeName ? 3 : 1.6, R ? P[ka + 1] + 6 : 0);
     }
   }
-  if (L.bridgeName) suspension(g, L, i0, i1, frame, P);
+  if (L.bridgeName) suspension(g, L, i0, i1, frame, P); if (R) for (const q of R.spans) (q.kind === 'stay' ? stays : suspension)(g, L, i0, i1, frame, P, q);
   return g.done();
 }
 function boxAt(g, cx, cy, cz, ax, az, hx, hy, hz, type, A, B, wrap = [1, 1]) {
@@ -63,20 +63,32 @@ function boxAt(g, cx, cy, cz, ax, az, hx, hy, hz, type, A, B, wrap = [1, 1]) {
   f([0, 1, 0], [c(-1, 1, -1), c(1, 1, -1), c(1, 1, 1), c(-1, 1, 1)], hx * 2, hz * 2);
 }
 const Z4 = [0, 0, 0, 0];
-function pillar(g, p, f, w, t) { const H = 45; boxAt(g, p[0], p[1] - H, p[2], f[0], f[1], w, H, t / 2, S.BARRIER, Z4, Z4); }
-function suspension(g, L, i0, i1, frame, P) {
+function pillar(g, p, f, w, t, deep = 0) { if (deep) { const h = Math.min(45, deep) / 2; boxAt(g, p[0], p[1] - 0.75, p[2], f[0], f[1], w * 1.18, 0.75, t * 0.62, S.BARRIER, Z4, Z4); boxAt(g, p[0], p[1] - 1.5 - h, p[2], f[0], f[1], Math.min(w * 0.34, 2.6), h, t * 0.7, S.BARRIER, Z4, Z4); return; } const H = 45; boxAt(g, p[0], p[1] - H, p[2], f[0], f[1], w, H, t / 2, S.BARRIER, Z4, Z4); }
+// Height of the main cable above sample i of a span
+export function cable(P, q, i) { const { a, b, t0, t1, th: TH } = q, y = P[i * 4 + 1]; if (i <= t0) return y + 2 + TH * smoothPow((i - a) / (t0 - a)); if (i >= t1) return y + 2 + TH * smoothPow((b - i) / (b - t1)); const t = (i - t0) / (t1 - t0) * 2 - 1, yt = lerp(P[t0 * 4 + 1], P[t1 * 4 + 1], (i - t0) / (t1 - t0)); return Math.max(y + 3, yt + 2 + (TH - 4) * t * t + 4); }
+function suspension(g, L, i0, i1, frame, P, q = null) {
   // Two towers with parabolic main cables and hangers over the bridge span.
-  let a = -1, b = -1; const n = L.br.length; for (let i = 0; i < n; i++) if (L.br[i] & 1) { if (a < 0) a = i; b = i; }
-  const t0 = Math.round(lerp(a, b, 0.2)), t1 = Math.round(lerp(a, b, 0.8)), TH = 62;
-  const cable = (i) => { const y = P[i * 4 + 1]; if (i <= t0) return y + 2 + TH * smoothPow((i - a) / (t0 - a)); if (i >= t1) return y + 2 + TH * smoothPow((b - i) / (b - t1)); const t = (i - t0) / (t1 - t0) * 2 - 1; const yt = lerp(P[t0 * 4 + 1], P[t1 * 4 + 1], (i - t0) / (t1 - t0)); return Math.max(y + 3, yt + 2 + (TH - 4) * t * t + 4); };
+  let a = -1, b = -1; if (q) { a = q.a; b = q.b; } else { const n = L.br.length; for (let i = 0; i < n; i++) if (L.br[i] & 1) { if (a < 0) a = i; b = i; } q = { a, b, t0: Math.round(lerp(a, b, 0.2)), t1: Math.round(lerp(a, b, 0.8)), th: 62 }; }
+  const { t0, t1, th: TH } = q, C = S.RAIL + 2 + (q.tint || 0), thin = L.race ? 2 : 1; // hangers every 8 m
   for (let i = i0; i < i1; i++) {
-    if (i < a || i >= b) continue; const F0 = frame(i), F1 = frame(i + 1);
+    if (i < a || i >= b) continue; const q0 = q, F0 = frame(i), F1 = frame(i + 1);
     for (const s of [-1, 1]) {
-      const e = s * (L.hw + 1.5), p = [P[i * 4] + F0[0] * e, cable(i), P[i * 4 + 2] + F0[1] * e], q = [P[i * 4 + 4] + F1[0] * e, cable(i + 1), P[i * 4 + 6] + F1[1] * e], r = 0.28;
-      for (const [ny, nl] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const o = (c, F2, k) => [c[0] + F2[0] * (nl * r + (ny ? k * r : 0)), c[1] + ny * r + (nl ? k * r : 0), c[2] + F2[1] * (nl * r + (ny ? k * r : 0))]; quadN(g, [o(p, F0, -1), o(q, F1, -1), o(q, F1, 1), o(p, F0, 1)], [F0[0] * nl, ny, F0[1] * nl], [[0, 0], [0, 1], [1, 1], [1, 0]], Z4, Z4, 0, S.RAIL + 2, 0); }
-      const y = P[i * 4 + 1]; if (p[1] - y > 1.5) boxAt(g, p[0], (p[1] + y) / 2, p[2], F0[0], F0[1], 0.06, (p[1] - y) / 2, 0.06, S.RAIL + 2, Z4, Z4);
-      if (i === t0 || i === t1) { boxAt(g, p[0], y + TH / 2 - 20, p[2], F0[0], F0[1], 1.5, TH / 2 + 22, 2.1, S.RAIL + 2, Z4, Z4); if (s > 0) for (const h of [TH - 3, TH * 0.62, TH * 0.28]) boxAt(g, P[i * 4], y + h, P[i * 4 + 2], F0[0], F0[1], L.hw + 1.4, 1.6, 1.4, S.RAIL + 2, Z4, Z4); }
+      const e = s * (L.hw + 1.5), p = [P[i * 4] + F0[0] * e, cable(P, q0, i), P[i * 4 + 2] + F0[1] * e], q = [P[i * 4 + 4] + F1[0] * e, cable(P, q0, i + 1), P[i * 4 + 6] + F1[1] * e], r = 0.28;
+      for (const [ny, nl] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const o = (c, F2, k) => [c[0] + F2[0] * (nl * r + (ny ? k * r : 0)), c[1] + ny * r + (nl ? k * r : 0), c[2] + F2[1] * (nl * r + (ny ? k * r : 0))]; quadN(g, [o(p, F0, -1), o(q, F1, -1), o(q, F1, 1), o(p, F0, 1)], [F0[0] * nl, ny, F0[1] * nl], [[0, 0], [0, 1], [1, 1], [1, 0]], Z4, Z4, 0, C, 0); }
+      const y = P[i * 4 + 1]; if (p[1] - y > 1.5 && i % thin === 0) boxAt(g, p[0], (p[1] + y) / 2, p[2], F0[0], F0[1], 0.06, (p[1] - y) / 2, 0.06, C, Z4, Z4);
+      if (L.race) { const w0 = (F2, k, dy) => [P[k * 4] + F2[0] * s * (L.hw + 0.9), P[k * 4 + 1] + dy, P[k * 4 + 2] + F2[1] * s * (L.hw + 0.9)]; for (const [y0, y1] of [[-7.4, -6.7], [-2.4, -1.7]]) quadN(g, [w0(F0, i, y0), w0(F1, i + 1, y0), w0(F1, i + 1, y1), w0(F0, i, y1)], [F0[0] * s, 0, F0[1] * s], [[0, 0], [0, 1], [1, 1], [1, 0]], Z4, Z4, 0, C, 0); const up = i % 2; quadN(g, [w0(F0, i, up ? -2 : -7), w0(F1, i + 1, up ? -7 : -2), w0(F1, i + 1, up ? -6.4 : -1.4), w0(F0, i, up ? -1.4 : -6.4)], [F0[0] * s, 0, F0[1] * s], [[0, 0], [0, 1], [1, 1], [1, 0]], Z4, Z4, 0, C, 0); }
+      if (i === t0 || i === t1) { if (L.race) { const lo = -12, hi = y + TH + 2; for (const [k, a2, b2] of [[1, lo, y + TH * 0.36], [0.86, y + TH * 0.36, y + TH * 0.68], [0.74, y + TH * 0.68, hi]]) boxAt(g, p[0], (a2 + b2) / 2, p[2], F0[0], F0[1], 1.9 * k, (b2 - a2) / 2, 3.1 * k, C, Z4, Z4); } else boxAt(g, p[0], y + TH / 2 - 20, p[2], F0[0], F0[1], 1.5, TH / 2 + 22, 2.1, C, Z4, Z4); if (s > 0) for (const h of L.race ? [TH - 3, TH * 0.7, TH * 0.42, -9] : [TH - 3, TH * 0.62, TH * 0.28]) boxAt(g, P[i * 4], y + h, P[i * 4 + 2], F0[0], F0[1], L.hw + 1.4, L.race ? 2.3 : 1.6, L.race ? 2 : 1.4, C, Z4, Z4); }
     }
+  }
+}
+// Cable-stayed bridge: two tall A-shaped pylons with fans of straight cables
+function stays(g, L, i0, i1, frame, P, q) {
+  const { a, b, t0, t1, th: TH } = q, C = S.RAIL + 2 + (q.tint || 0), e = L.hw + 1.1;
+  const rod = (A, B, r, n) => { const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l = Math.hypot(dx, dy, dz) || 1, d = [dx / l, dy / l, dz / l], u = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]]; for (const [N, W] of [[n, u], [u, n]]) for (const s of [1, -1]) quadN(g, [A.map((v, k) => v + W[k] * r + N[k] * s * r), B.map((v, k) => v + W[k] * r + N[k] * s * r), B.map((v, k) => v - W[k] * r + N[k] * s * r), A.map((v, k) => v - W[k] * r + N[k] * s * r)], [N[0] * s, N[1] * s, N[2] * s], [[0, 0], [0, 1], [1, 1], [1, 0]], Z4, Z4, 0, C, 0); };
+  for (const t of [t0, t1]) {
+    const F0 = frame(t), y = P[t * 4 + 1], c = [P[t * 4], y, P[t * 4 + 2]], top = (h) => [c[0], y + h, c[2]];
+    if (t >= i0 && t < i1) { for (const s of [-1, 1]) { const foot = [c[0] + F0[0] * s * (L.hw + 7), -12, c[2] + F0[1] * s * (L.hw + 7)], knee = [c[0] + F0[0] * s * (L.hw + 4.2), y + 6, c[2] + F0[1] * s * (L.hw + 4.2)], head = [c[0] + F0[0] * s * 1.6, y + TH * 0.66, c[2] + F0[1] * s * 1.6]; rod(foot, knee, 2.4, [F0[2], 0, F0[3]]); rod(knee, head, 2, [F0[2], 0, F0[3]]); } boxAt(g, c[0], y + TH * 0.83, c[2], F0[0], F0[1], 2.7, TH * 0.17 + 1, 2.4, C, Z4, Z4); boxAt(g, c[0], y - 4, c[2], F0[0], F0[1], L.hw + 5, 1.8, 2, C, Z4, Z4); }
+    for (let i = Math.max(i0, a); i < Math.min(i1, b); i++) { const k = i - t; if ((k & 3) || !k || Math.abs(k) > (t1 - t0) / 2 - 1) continue; const f = Math.min(1, Math.abs(k) / ((t1 - t0) / 2)), F1 = frame(i); for (const s of [-1, 1]) rod([P[i * 4] + F1[0] * s * e, P[i * 4 + 1] + 0.4, P[i * 4 + 2] + F1[1] * s * e], top(TH * lerp(0.7, 0.97, f)), 0.11, [F0[0], 0, F0[1]]); }
   }
 }
 const smoothPow = (t) => Math.pow(clamp(t, 0, 1), 1.35);
@@ -87,7 +99,7 @@ export function gridChunks(grid) { const C = grid.majors ? 3 : 8, out = []; for 
 export function buildGround(grid, c) {
   const g = new Geo(8192, 16384), p = [0, 0];
   const V = (u, v, dy, t, a, b, e = 0, k = 0, n = null) => { grid.toWorld(u, v, p); return g.vert(p[0], grid.h(u, v) + dy, p[1], n ? n[0] : 0, n ? n[1] : 1, n ? n[2] : 0, a, b, Z4, Z4, e, t, k); };
-  const patch = (u0, v0, u1, v1, dy, t, fa, step = 14, e = 0, k = 0) => { const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step)), I = []; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { const u = lerp(u0, u1, a / nu), v = lerp(v0, v1, b / nv), q = fa ? fa(u, v) : [u, v]; I.push(V(u, v, dy, t, q[0], q[1], e, k)); } for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const q = b * (nu + 1) + a; g.quad(I[q + nu + 1], I[q + nu + 2], I[q + 1], I[q]); } };
+  const patch = (u0, v0, u1, v1, dy, t, fa, step = 14, e = 0, k = 0) => { if (grid.hn) step = 5; const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step)), I = []; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { const u = lerp(u0, u1, a / nu), v = lerp(v0, v1, b / nv), q = fa ? fa(u, v) : [u, v]; I.push(V(u, v, dy, t, q[0], q[1], e, k)); } for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const q = b * (nu + 1) + a; g.quad(I[q + nu + 1], I[q + nu + 2], I[q + 1], I[q]); } };
   const cs = Math.cos(grid.ang || 0), sn = Math.sin(grid.ang || 0), rc = grid.majors ? 6 : 4;
   const type = (hw) => (hw === 11 ? 2 : hw === 7 ? 1 : 8);
   const gate = (i, j, du, dv) => (grid.gates || []).some((q) => q[0] === i && q[1] === j && q[2] === du && q[3] === dv);
@@ -111,12 +123,12 @@ export function buildGround(grid, c) {
   const sw = grid.majors ? 4.5 : 2.6, done = new Set();
   for (let j = c[1]; j < Math.min(c[3], grid.bh); j++) for (let i = c[0]; i < Math.min(c[2], grid.bw); i++) {
     const L = grid.lotAt(i, j); if (L < 0 || done.has(L)) continue; done.add(L); const l = grid.lots[L]; if (l.i0 !== i || l.j0 !== j || l.site !== undefined) continue;
-    const O = [], r = l.rc, arc = (cx, cy, a0) => { for (let k = 0; k <= 5; k++) { const a = a0 + (k / 5) * Math.PI / 2; O.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); } }, run = (x0, y0, x1, y1, nx, ny) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 13); for (let k = 1; k < n; k++) O.push([lerp(x0, x1, k / n), lerp(y0, y1, k / n), nx, ny]); };
+    const O = [], r = l.rc, arc = (cx, cy, a0) => { for (let k = 0; k <= 5; k++) { const a = a0 + (k / 5) * Math.PI / 2; O.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); } }, run = (x0, y0, x1, y1, nx, ny) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (grid.hn ? 5 : 13)); for (let k = 1; k < n; k++) O.push([lerp(x0, x1, k / n), lerp(y0, y1, k / n), nx, ny]); };
     arc(l.u0 + r, l.v0 + r, Math.PI); run(l.u0 + r, l.v0, l.u1 - r, l.v0, 0, -1); arc(l.u1 - r, l.v0 + r, -Math.PI / 2); run(l.u1, l.v0 + r, l.u1, l.v1 - r, 1, 0); arc(l.u1 - r, l.v1 - r, 0); run(l.u1 - r, l.v1, l.u0 + r, l.v1, 0, 1); arc(l.u0 + r, l.v1 - r, Math.PI / 2); run(l.u0, l.v1 - r, l.u0, l.v0 + r, -1, 0);
     const n = O.length, iu0 = l.u0 + sw, iu1 = l.u1 - sw, iv0 = l.v0 + sw, iv1 = l.v1 - sw;
     const R = O.map(([u, v, nx, ny]) => { const N = [cs * nx - sn * ny, 0, sn * nx + cs * ny], iu = clamp(u, iu0, iu1), iv = clamp(v, iv0, iv1); return [V(u, v, -0.02, S.CURB, u + v, 0, 0, 0, N), V(u, v, CURB - 0.02, S.CURB, u + v, 0.13, 0, 0, N), V(u, v, CURB - 0.02, S.CURB, u, v), V(u - nx * 0.28, v - ny * 0.28, CURB, S.CURB, u, v), V(u - nx * 0.28, v - ny * 0.28, CURB, S.WALK, u, v), V(iu, iv, CURB, S.WALK, iu, iv)]; });
     for (let k = 0; k < n; k++) { const q = R[k], w = R[(k + 1) % n]; g.quad(q[1], w[1], w[0], q[0]); g.quad(q[3], w[3], w[2], q[2]); g.quad(q[5], w[5], w[4], q[4]); }
-    const T = { downtown: S.PLAZA, midtown: S.YARD, lowrise: S.LOT, village: S.LOT, houses: S.LAWN, industrial: S.YARD, parking: S.LOT, park: S.LAWN, park1: S.LAWN, plaza: S.PLAZA, beach: S.PLAZA, stadium: S.PLAZA, dealer: S.PLAZA, fuel: S.LOT, customs: S.LOT }[l.type];
+    const T = { downtown: S.PLAZA, midtown: S.YARD, lowrise: S.LOT, village: S.LOT, houses: S.LAWN, industrial: S.YARD, parking: S.LOT, park: S.LAWN, park1: S.LAWN, plaza: S.PLAZA, beach: S.PLAZA, stadium: S.PLAZA, dealer: S.PLAZA, fuel: S.LOT, customs: S.LOT, rows: S.LAWN, none: S.LAWN }[l.type];
     patch(iu0, iv0, iu1, iv1, CURB, T, null, 13);
     if (l.type === 'park' || l.type === 'park1') { const cu = (iu0 + iu1) / 2, cv = (iv0 + iv1) / 2; patch(iu0, cv - 1.8, iu1, cv + 1.8, CURB + 0.03, S.GRAVEL); patch(cu - 1.8, iv0, cu + 1.8, iv1, CURB + 0.032, S.GRAVEL); }
   }

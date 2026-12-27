@@ -4,7 +4,7 @@ import { Geo, lerp, TAU, clamp } from '../math.js';
 
 // w: {n spokes, k kind, w spoke width, c concavity, lip, cl centre lock, f fork point}
 export function buildWheel(R, rim, wd, w = {}, hi = 1) {
-  const C = new Coach(), n = w.n || 5, N = hi ? 56 : 20, hw = wd / 2, rr = rim * 1.045, lathe = (P, m, M = 0) => { const rings = P.map(([x, r]) => Array.from({ length: N }, (_, i) => { const a = (i / N) * TAU; return [x, Math.sin(a) * r, Math.cos(a) * r]; })); C.loft(rings, m, { cap: 0, M }); };
+  const C = new Coach(), n = w.n || 5, N = hi ? 80 : 20, hw = wd / 2, rr = rim * 1.045, lathe = (P, m, M = 0) => { const rings = P.map(([x, r]) => Array.from({ length: N }, (_, i) => { const a = (i / N) * TAU; return [x, Math.sin(a) * r, Math.cos(a) * r]; })); C.loft(rings, m, { cap: 0, M }); };
   // tyre
   const sh = R - rr; lathe([[hw * 0.86, rr - 0.004], [hw * 0.98, rr + sh * 0.18], [hw * 1.045, rr + sh * 0.45], [hw * 1.03, rr + sh * 0.72], [hw * 0.955, R - 0.012], [hw * 0.86, R - 0.002], [hw * 0.45, R], [-hw * 0.45, R], [-hw * 0.86, R - 0.002], [-hw * 0.955, R - 0.012], [-hw * 1.03, rr + sh * 0.6], [-hw * 0.9, rr]], 'y');
   // rim barrel and lip

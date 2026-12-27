@@ -32,8 +32,12 @@ export class Avatar {
     this.set('thighL', -s * th - run * 0.2 * a, 0, 0, k); this.set('thighR', s * th - run * 0.2 * a, 0, 0, k); this.set('shinL', Math.max(0, Math.sin(this.t + 1.9)) * lerp(0.75, 1.6, run) * a + 0.03, 0, 0, k); this.set('shinR', Math.max(0, Math.sin(this.t + 1.9 + Math.PI)) * lerp(0.75, 1.6, run) * a + 0.03, 0, 0, k); const br = Math.sin(this.idle * 1.7) * 0.015 * (1 - a);
     this.set('armL', s * th * 0.85, 0, 0.1 + br, k); this.set('armR', -s * th * 0.85, 0, -0.1 - br, k); this.set('foreL', -lerp(0.25, 1.5, run) * a - 0.12, 0, 0, k); this.set('foreR', -lerp(0.25, 1.5, run) * a - 0.12, 0, 0, k); this.set('chest', 0.03 + run * 0.16 * a + br, s * 0.12 * a, 0, k); this.set('pelvis', 0, -s * 0.1 * a, 0, k); this.set('head', -run * 0.1, 0, 0, k);
   }
-  // Seated pose; the group origin becomes the seat point under the hips.
-  sit(steer = 0) { this.b.pelvis.position.y = 0.12; this.set('pelvis', -0.42); this.set('chest', 0.22); this.set('head', 0.22, steer * -0.5); for (const [L, s] of [['L', 1], ['R', -1]]) { this.set('thigh' + L, -1.02, 0, s * 0.06); this.set('shin' + L, 0.78); this.set('arm' + L, -0.98 - s * steer * 0.35, 0, s * 0.08); this.set('fore' + L, -0.62 - s * steer * 0.25, -s * 0.25, 0); } }
+  // Seated pose; the group origin becomes the seat point under the hips. rec leans the back further, and seat is how high the hips sit above the car's floor:
+  // the lower the seat, the higher the knees, so the feet always end on the floor and never under it.
+  sit(steer = 0, rec = this.rec || 0, seat = this.seat || 0.5) {
+    this.rec = rec; this.seat = seat; const P = -0.42 - rec * 0.6, C = 0.22 - rec * 0.3, B = lerp(1.24, 0.66, clamp((seat - 0.1) / 0.42, 0, 1)), A = Math.acos(clamp((seat - 0.02 - 0.5 * Math.cos(B) - 0.09 * Math.sin(B)) / 0.44, -0.72, 0.8));
+    this.b.pelvis.position.y = 0.12; this.set('pelvis', P); this.set('chest', C); this.set('head', 0.22 + rec * 0.8, steer * -0.5); for (const [L, s] of [['L', 1], ['R', -1]]) { this.set('thigh' + L, -A - P, 0, s * 0.06); this.set('shin' + L, A - B); this.set('arm' + L, -0.98 - rec * 0.9 - s * steer * 0.35, 0, s * 0.08); this.set('fore' + L, -0.62 + rec * 0.3 - s * steer * 0.25, -s * 0.25, 0); }
+  }
 }
 
 // ------------------------------------------------------------------ crowd

@@ -12,7 +12,7 @@ const D = {
   mc750s: [750, 800, 900, 8500, 7, 'RWD', 1389, 332, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 331000, 380],
   p1: [916, 980, 900, 8500, 7, 'RWD', 1450, 350, 2.8, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '3.8L twin-turbo V8 hybrid', hy: 1 }, 1350000, 600],
   senna: [800, 800, 900, 8500, 7, 'RWD', 1309, 335, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 1000000, 800],
-  roadster: [1360, 1700, 0, 20000, 1, 'AWD', 1950, 402, 1.9, 0.48, { type: 'ev', eng: 'Tri-motor electric' }, 200000, 250],
+  roadster: [1360, 1300, 0, 20000, 1, 'AWD', 1700, 370, 1.8, 0.46, { type: 'ev', eng: 'Tri-motor electric, 1 MW' }, 250000, 320],
   f40: [478, 577, 1000, 7750, 5, 'RWD', 1254, 324, 4.1, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '2.9L twin-turbo V8' }, 2400000, 150],
   sf90: [1000, 900, 900, 8000, 8, 'AWD', 1670, 340, 2.5, 0.45, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 524000, 390],
   revuelto: [1015, 1000, 950, 9500, 8, 'AWD', 1872, 350, 2.5, 0.44, { type: 'na', cyl: 12, bank: 'v', eng: '6.5L V12 hybrid', hy: 1 }, 608000, 350],
@@ -53,7 +53,7 @@ export const PARTS = {
   aero: { name: 'Aero kit', levels: ['Stock', 'Street', 'Track'], price: [0, 3800, 12500], fx: [0, 120, 300], unit: 'downforce' },
 };
 // Nitrous by stage: k extra power, push extra shove (g), t seconds in a full tank, fill seconds to refill, top extra top speed.
-export const NOS = [null, { k: 0.35, push: 0.1, t: 3.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 4.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 6.5, fill: 14, top: 0.1 }];
+export const NOS = [null, { k: 0.35, push: 0.1, t: 2.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 3.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 5.5, fill: 14, top: 0.1 }];
 export const newMods = () => ({ nitro: 0, engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
 // Stats with upgrades applied.
 export function tuned(id, m) {

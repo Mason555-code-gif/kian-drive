@@ -11,8 +11,8 @@ export class CarFactory {
 }
 const plates = new Map();
 export function plateTexture(text) {
-  let t = plates.get(text); if (t) return t; const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d'); x.fillStyle = '#e6e8e4'; x.fillRect(0, 0, 256, 56); x.strokeStyle = '#1c2430'; x.lineWidth = 3; x.strokeRect(3, 3, 250, 50); x.fillStyle = '#1f3f8f'; x.fillRect(5, 5, 20, 46); x.fillStyle = '#11151b'; x.font = '700 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 140, 30, 220);
-  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; plates.set(text, t); return t;
+  let t = plates.get(text); if (t) return t; const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const x = c.getContext('2d'); x.scale(4, 4); x.fillStyle = '#e6e8e4'; x.fillRect(0, 0, 256, 56); x.strokeStyle = '#1c2430'; x.lineWidth = 3; x.strokeRect(3, 3, 250, 50); x.fillStyle = '#1f3f8f'; x.fillRect(5, 5, 20, 46); x.fillStyle = '#11151b'; x.font = '700 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 140, 30, 220);
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; plates.set(text, t); return t;
 }
 export const plateFor = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const L = 'ABCDEFGHJKLMNPRSTUVWXYZ'; return `${L[h % 23]}${L[(h >> 5) % 23]}${10 + (h % 89)} ${L[(h >> 9) % 23]}${L[(h >> 13) % 23]}${L[(h >> 17) % 23]}`; };
 
@@ -32,7 +32,7 @@ export class Car {
   // Apply cosmetic settings. Rims and wings are rebuilt in the worker when they change.
   setLook(k) {
     const S = this.S, u = this.u; this.look = k; u.uPaint.value.setRGB(...(k.paint ? hexLin(k.paint) : S.col || [0.5, 0.02, 0.02])); const f = k.finish ? FINISH[k.finish] : null; if (f) u.uFin.value.set(...f[1]); else if (S.fin) u.uFin.value.set(...S.fin); u.uFlip.value.copy(u.uPaint.value).multiplyScalar(f ? f[2] : 0); if (f && k.finish === 'pearl') u.uFlip.value.setRGB(u.uPaint.value.b * 0.4 + 0.05, u.uPaint.value.r * 0.35 + 0.03, u.uPaint.value.g * 0.4 + 0.09);
-    if (k.paint2) u.uPaint2.value.setRGB(...hexLin(k.paint2)); else if (S.col2) u.uPaint2.value.setRGB(...S.col2); const c = k.rimc ? hexLin(k.rimc) : null, r = S.rimc || [0.02, 0.02, 0.022, 0.3]; u.uRim.value.set(...(c || r.slice(0, 3)), c ? 0.28 : r[3]); u.uCal.value.setRGB(...(k.cal ? hexLin(k.cal) : S.cal || [0.5, 0.02, 0.01])); u.uTint.value = k.tint ?? 0.7; u.tPlate.value = plateTexture((k.plate || plateFor(S.id)).toUpperCase()); u.uPlateY.value = S.plate?.r || 0.5;
+    if (k.paint2) u.uPaint2.value.setRGB(...hexLin(k.paint2)); else if (S.col2) u.uPaint2.value.setRGB(...S.col2); const c = k.rimc ? hexLin(k.rimc) : null, r = S.rimc || [0.02, 0.02, 0.022, 0.3]; u.uRim.value.set(...(c || r.slice(0, 3)), c ? 0.28 : r[3]); u.uCal.value.setRGB(...(k.cal ? hexLin(k.cal) : S.cal || [0.5, 0.02, 0.01])); u.uTint.value = k.tint ?? 0.7; if (S.glass) u.uGold.value.set(...S.glass); u.tPlate.value = plateTexture((k.plate || plateFor(S.id)).toUpperCase()); u.uPlateY.value = S.plate?.r || 0.5;
     this.glow.visible = !!k.glow; if (k.glow) this.glowCol = hexLin(k.glow); const jobs = [], rims = k.rims || null, wing = k.wing || null;
     if (this.factory && rims !== this.wantRims) { this.wantRims = rims; jobs.push(this.factory.ask({ t: 'rims', car: this.id, rims }).then((o) => { if (this.wantRims === rims && !this.dead) this.setWheels(o.wf, o.wr); })); }
     if (this.factory && wing !== this.wantWing) { this.wantWing = wing; if (!wing) this.setWing(null); else jobs.push(this.factory.ask({ t: 'wing', car: this.id, wing }).then((o) => { if (this.wantWing === wing && !this.dead) this.setWing(o.wing); })); } return Promise.all(jobs);

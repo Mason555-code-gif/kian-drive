@@ -34,7 +34,11 @@ export class Grid {
     let u = a, v = b; for (let k = 0; k < 4; k++) { this.off(u, v, o); u = a - o[0]; v = b - o[1]; }
     o[0] = u; o[1] = v; return o;
   }
-  h(u, v) { return this.h0 + this.gu * u + this.gv * v + this.amp * Math.sin(u / 390 + 1.3) * Math.sin(v / 440 + 0.4); }
+  // Steep towns give a height for every crossing: level at the crossing, an even slope between
+  h(u, v) {
+    if (this.hn) { const R = (A, W, x, n, o) => { let i = Math.min(n - 2, Math.max(0, this.find(A, x))), a = A[i], b = A[i + 1], l = b - a, t = Math.min(l, Math.max(0, x - a)), f0 = W[i] + 1, f1 = l - W[i + 1] - 1, e = 13, S = f1 - f0 - e; let k; if (t <= f0) k = 0; else if (t >= f1) k = 1; else { const q = t - f0; k = q < e ? (q * q) / (2 * e * S) : t > f1 - e ? 1 - ((f1 - t) * (f1 - t)) / (2 * e * S) : (q - e / 2) / S; } o[0] = i; o[1] = k; }, p = this._a || (this._a = [0, 0]), q = this._b || (this._b = [0, 0]); R(this.U, this.uw, u, this.nu, p); R(this.V, this.vw, v, this.nv, q); const H = this.hn, w = this.nu, o = q[0] * w + p[0], s = p[1], t = q[1]; return (H[o] * (1 - s) + H[o + 1] * s) * (1 - t) + (H[o + w] * (1 - s) + H[o + w + 1] * s) * t; }
+    return this.h0 + this.gu * u + this.gv * v + this.amp * Math.sin(u / 390 + 1.3) * Math.sin(v / 440 + 0.4);
+  }
   // Local heading of the +u axis after warping.
   yaw(u, v) { const a = [0, 0], b = [0, 0]; this.toWorld(u - 2, v, a); this.toWorld(u + 2, v, b); return Math.atan2(b[1] - a[1], b[0] - a[0]); }
   lotAt(i, j) { return i < 0 || j < 0 || i >= this.bw || j >= this.bh ? -1 : this.lot[j * this.bw + i]; }

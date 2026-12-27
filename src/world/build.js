@@ -4,14 +4,14 @@ import { CURB } from './grid.js';
 import { fillSite } from './fill.js';
 import { grow, along, lengths } from './network.js';
 import { inPoly } from './site.js';
-import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, coreAt, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
+import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, coreAt as coreK, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
 
 const n3 = new Noise2(SEED + 19), n4 = new Noise2(SEED + 41);
 // Street coordinates of a grid sampled every 40 m; the warp is smooth enough to interpolate.
 function uvField(g) { const S = 8, W = N / S + 2, F = new Float32Array(W * W * 2), o = [0, 0]; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { g.toUV(-HALF + i * S * CELL, -HALF + j * S * CELL, o); F[(j * W + i) * 2] = o[0]; F[(j * W + i) * 2 + 1] = o[1]; } return (x, z, q) => { const a = (x + HALF) / (S * CELL), b = (z + HALF) / (S * CELL), i = a | 0, j = b | 0, u = a - i, v = b - j, k = (j * W + i) * 2, m = k + W * 2; q[0] = (F[k] * (1 - u) + F[k + 2] * u) * (1 - v) + (F[m] * (1 - u) + F[m + 2] * u) * v; q[1] = (F[k + 1] * (1 - u) + F[k + 3] * u) * (1 - v) + (F[m + 1] * (1 - u) + F[m + 3] * u) * v; }; }
 export const DROP = 0.4; // terrain sits this far under road surfaces
 
-class Bag { constructor() { this.m = new Map(); } add(t, x, y, z, yaw = 0, s = 1, v = 0) { let a = this.m.get(t); if (!a) this.m.set(t, (a = [])); a.push(x, y, z, yaw, s, v); } out() { const o = {}; for (const [k, a] of this.m) o[k] = new Float32Array(a); return o; } }
+export class Bag { constructor() { this.m = new Map(); } add(t, x, y, z, yaw = 0, s = 1, v = 0) { let a = this.m.get(t); if (!a) this.m.set(t, (a = [])); a.push(x, y, z, yaw, s, v); } out() { const o = {}; for (const [k, a] of this.m) o[k] = new Float32Array(a); return o; } }
 
 export function buildPlan(progress = () => {}) {
   const grids = makeGrids(); progress(0.05);
@@ -113,8 +113,8 @@ export function buildPlan(progress = () => {}) {
 const BS = 11; // building record stride: x y z ang w d h kind style seed gridId
 export { BS };
 
-function fillGrid(g, B, props, lands) {
-  const p = [0, 0], big = g.majors, sw = big ? 4.5 : 2.6;
+export function fillGrid(g, B, props, lands) {
+  const p = [0, 0], coreAt = g.core || coreK, big = g.majors, sw = big ? 4.5 : 2.6;
   const W = (u, v) => { g.toWorld(u, v, p); return p; };
   const put = (kind, u, v, w, d, h, rot, seed, style = 0) => { W(u, v); const x = p[0], z = p[1], a = g.yaw(u, v) + (rot * Math.PI) / 2; B.push(x, g.h(u, v) + CURB, z, a, w, d, h, kind, style, seed % 65536, g.id); };
   const prop = (t, u, v, yaw = 0, s = 1, vr = 0, dy = CURB) => { W(u, v); props.add(t, p[0], g.h(u, v) + dy, p[1], yaw - g.yaw(u, v), s, vr); }; // yaw: three.js Y rotation, 0 faces +v
@@ -155,6 +155,12 @@ function fillGrid(g, B, props, lands) {
         const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.4 ? KIND.BRICK : k < 0.74 ? KIND.APART : KIND.STONE, u, v, bw - 0.02, bd, 13 + r() * r() * 46, rot, (r() * 65535) | 0, (r() * 6) | 0); };
         perimeter(Math.min(22, id * 0.38), 15, 28, f, l.mart); if (id > 60) trees(6, u0 + 26, u1 - 26, v0 + 26, v1 - 26); break;
       }
+      // Narrow painted houses, wall to wall along the street
+      case 'rows': {
+        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.78 ? KIND.GABLE : k < 0.9 ? KIND.BRICK : KIND.APART, u, v, bw - 0.02, bd, k < 0.78 ? 8.5 + ((r() * 2) | 0) * 3 : 10 + r() * 6, rot, (r() * 65535) | 0, (r() * 6) | 0); };
+        perimeter(Math.min(15, id * 0.36), 7.4, 9.6, f); trees(5, u0 + 20, u1 - 20, v0 + 20, v1 - 20); break;
+      }
+      case 'none': break;
       case 'lowrise': case 'village': {
         const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.7 ? KIND.SHOP : KIND.BRICK, u, v, bw - 0.02, bd, k < 0.7 ? 5 + ((r() * 2.2) | 0) * 3.4 : 9.5 + r() * 9, rot, (r() * 65535) | 0, (r() * 6) | 0); };
         const dp = Math.min(17, id * 0.36); if (big) perimeter(dp, 9, 17, f, l.mart); else { row(v1, 0, dp, 11, 20, f); row(v0, 2, dp, 11, 20, f); }

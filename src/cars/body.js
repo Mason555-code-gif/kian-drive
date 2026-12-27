@@ -78,6 +78,7 @@ export class Coach {
     for (const T of this.t) {
       if (T.l || !((parts >> T.p) & 1)) { nt.push(T); continue; }
       const [A, B, C] = T.v; if (dv && dv[0] * (A[3] + B[3] + C[3]) + dv[1] * (A[4] + B[4] + C[4]) + dv[2] * (A[5] + B[5] + C[5]) < th * 3) { nt.push(T); continue; }
+      if (o.del && o.z !== undefined && T.p === 1 && (A[2] + B[2] + C[2] < o.z * 3 || A[4] + B[4] + C[4] > 2.75)) { nt.push(T); continue; } // a wheel opening never takes the bonnet between the wheels
       if (lim && (A[0] < lim[0] || A[0] > lim[1])) { nt.push(T); continue; } if (deep && Math.abs(dot3(view, 'n', A)) > deep) { nt.push(T); continue; }
       const a = pc(A), b = pc(B), c = pc(C), mx0 = Math.min(a[0], b[0], c[0]), mx1 = Math.max(a[0], b[0], c[0]), my0 = Math.min(a[1], b[1], c[1]), my1 = Math.max(a[1], b[1], c[1]); if (mx1 < x0 || mx0 > x1 || my1 < y0 || my0 > y1) { nt.push(T); continue; }
       let rest = [[[A, a], [B, b], [C, c]]], ins = [];

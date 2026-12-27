@@ -7,7 +7,7 @@ export const G = {
   tNoise: { value: null }, tDetail: { value: null }, uCloud: { value: new THREE.Vector4(0.45, 0, 0, 1) },
   tLamp: { value: null }, uLamp: { value: new THREE.Vector4(0, 0, 512, 0) },
   tProbe: { value: null }, uProbeOn: { value: 0 }, uFrame: { value: 0 }, uSkyAmb: { value: 1 }, uCam: { value: new THREE.Vector3() },
-  tHeight: { value: null }, tBio: { value: null }, tLand: { value: null },
+  tHeight: { value: null }, tBio: { value: null }, tLand: { value: null }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uTown: { value: 0.55 }, uGlow: { value: new THREE.Vector3() },
 };
 export const COMMON = /* glsl */`
 uniform float uTime, uNight, uWet, uRain, uFrame; uniform vec3 uSunDir, uCam; uniform vec4 uCloud, uLamp; uniform sampler2D tNoise, tDetail, tLamp;

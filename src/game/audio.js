@@ -2,19 +2,21 @@
 import { clamp, sat, lerp } from '../math.js';
 
 export class Sound {
-  constructor() { this.vol = 0.7; this.eng = null; this.ready = false; this.nodes = {}; }
+  constructor() { this.vol = 0.7; this.mix = { engine: 1, fx: 1 }; this.eng = null; this.ready = false; this.nodes = {}; }
   // Must be called from a user gesture.
   async start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try {
-      const c = (this.ctx = new AC({ latencyHint: 'interactive' })), out = (this.out = c.createGain()), comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; out.gain.value = this.vol; out.connect(comp).connect(c.destination); this.world = c.createGain(); this.world.connect(out); this.ui = c.createGain(); this.ui.gain.value = 0.5; this.ui.connect(out);
+      const c = (this.ctx = new AC({ latencyHint: 'interactive' })), out = (this.out = c.createGain()), comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; out.gain.value = this.vol; out.connect(comp).connect(c.destination); this.master = c.createGain(); this.master.connect(out); this.world = c.createGain(); this.world.gain.value = this.mix.fx; this.world.connect(this.master); this.engBus = c.createGain(); this.engBus.gain.value = this.mix.engine; this.engBus.connect(this.master); this.ui = c.createGain(); this.ui.gain.value = 0.5 * Math.min(1, this.mix.fx); this.ui.connect(out);
       const L = c.sampleRate * 2, b = (this.white = c.createBuffer(1, L, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1; const br = (this.brown = c.createBuffer(1, L, c.sampleRate)), e = br.getChannelData(0); let z = 0; for (let i = 0; i < L; i++) { z = z * 0.985 + (Math.random() * 2 - 1) * 0.12; e[i] = z; }
       const loop = (buf, type, f, q, name) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.world); s.start(0, Math.random()); this.nodes[name] = { g: g.gain, f: fl.frequency, r: s.playbackRate }; };
       loop(b, 'bandpass', 900, 3.2, 'skid'); loop(b, 'bandpass', 1650, 9, 'squeal'); loop(b, 'bandpass', 520, 0.6, 'wind'); loop(br, 'lowpass', 240, 0.4, 'road'); loop(b, 'bandpass', 3400, 0.7, 'nos'); loop(b, 'bandpass', 1500, 0.5, 'gravel'); loop(b, 'highpass', 1900, 0.3, 'rain'); loop(br, 'lowpass', 420, 0.3, 'city'); loop(b, 'bandpass', 380, 0.4, 'sea'); loop(b, 'bandpass', 5200, 14, 'crickets');
-      this.engGain = c.createGain(); this.engFilter = c.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 18000; this.engGain.gain.value = 0.85; this.engGain.connect(this.engFilter).connect(this.world); await c.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url)); this.ready = true; if (this.want) this.engine(this.want);
+      this.engGain = c.createGain(); this.engFilter = c.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 18000; this.engGain.gain.value = 0.85; this.engGain.connect(this.engFilter).connect(this.engBus); await c.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url)); this.ready = true; if (this.want) this.engine(this.want);
     } catch (err) { console.warn('Audio limited:', err.message); this.ready = false; }
   }
   setVolume(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
-  mute(m) { if (this.world) this.world.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.08); }
+  // Shares of the master volume, 0 to 1 each
+  setMix(engine, fx) { this.mix = { engine, fx }; if (!this.world) return; const t = this.ctx.currentTime; this.engBus.gain.setTargetAtTime(engine, t, 0.05); this.world.gain.setTargetAtTime(fx, t, 0.05); this.ui.gain.setTargetAtTime(0.5 * Math.min(1, fx), t, 0.05); }
+  mute(m) { if (this.master && m !== this.muted) { this.muted = m; this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.08); } }
   engine(cfg) { this.want = cfg; if (!this.ready) return; if (this.eng) { const e = this.eng; this.eng = null; e.port.postMessage({ stop: 1 }); e.disconnect(); } if (!cfg) return; this.eng = new AudioWorkletNode(this.ctx, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: cfg }); this.eng.connect(this.engGain); }
   set(n, v, f, r) { const q = this.nodes[n]; if (!q) return; const t = this.ctx.currentTime; q.g.setTargetAtTime(v, t, 0.06); if (f) q.f.setTargetAtTime(f, t, 0.08); if (r) q.r.setTargetAtTime(r, t, 0.08); }
   // Continuous layer update.

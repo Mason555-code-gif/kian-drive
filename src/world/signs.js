@@ -22,8 +22,8 @@ const PLACE = [...Object.entries(BRAND).map(([k, b]) => [k, b[0], b[1], b[2], 's
 const cell = (x, X, Y, W, H, [text, bg, fg, font], pad = 0.1) => {
   x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.fillStyle = bg; x.fillRect(X, Y, W, H); let s = H * 0.72; const f = (z) => (x.font = `${font === 'serif' || font === 'script' ? 700 : 900} ${z}px ${F[font] || F.sans}`); f(s); const w = x.measureText(text).width, m = W * (1 - pad * 2); if (w > m) { s *= m / w; f(s); } x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, X + W / 2, Y + H * 0.54); x.restore();
 };
-const tex = (c, r) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); return t; };
-export function shopSigns(r) { const c = document.createElement('canvas'); c.width = 1024; c.height = 2560; const x = c.getContext('2d'); SHOPS.forEach((s, i) => cell(x, (i % 2) * 512, (i >> 1) * 80, 512, 80, s)); return tex(c, r); }
+const tex = (c, r) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(16, r.capabilities.getMaxAnisotropy()); return t; };
+export function shopSigns(r) { const K = matchMedia('(pointer:coarse)').matches ? 1 : 1.6, c = document.createElement('canvas'); c.width = Math.round(1024 * K); c.height = 2560 * K; const x = c.getContext('2d'); x.scale(c.width / 1024, K); SHOPS.forEach((s, i) => cell(x, (i % 2) * 512, (i >> 1) * 80, 512, 80, s)); return tex(c, r); }
 export const SIGN_ROWS = PLACE.length;
 export function placeSigns(r) { const c = document.createElement('canvas'); c.width = 1024; c.height = 128 * PLACE.length > 4096 ? 4096 : 128 * PLACE.length; const h = c.height / PLACE.length, x = c.getContext('2d'); PLACE.forEach((s, i) => cell(x, 0, i * h, 1024, h, s.slice(1), 0.06)); const t = tex(c, r); return t; }
 export const signRow = (k) => { const i = PLACE.findIndex((p) => p[0] === k); return [1 - (i + 1) / PLACE.length, 1 - i / PLACE.length]; };
