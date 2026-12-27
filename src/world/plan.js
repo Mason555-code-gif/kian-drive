@@ -25,7 +25,7 @@ export const CLS = {
   7: { hw: 8.6, lanes: 2, lw: 3.6, med: 0.3, v: 21 }, 8: { hw: 5.5, lanes: 1, lw: 3.6, med: 0, v: 11 },
   9: { hw: 12, lanes: 2, lw: 4.6, med: -4.6, v: 9 }, 10: { hw: 5, lanes: 1, lw: 3, med: 0, v: 8 }, 11: { hw: 5, lanes: 1, lw: 3.4, med: 0, v: 11 },
 };
-export const PROP = { LAMP: 0, LAMP2: 1, SIGNAL: 2, TREE: 3, HYDRANT: 4, BENCH: 5, BIN: 6, PARKED: 7, STOP: 8, POLE: 9, BALE: 10, TURBINE: 11, SHELTER: 12, PALM: 13, HEDGE: 14, CONTAINER: 15, FENCE: 16, UMBRELLA: 17, BOLLARD: 18, SIGN: 19, ROCK: 20, BARRIER: 21, PLANTER: 22 };
+export const PROP = { LAMP: 0, LAMP2: 1, SIGNAL: 2, TREE: 3, HYDRANT: 4, BENCH: 5, BIN: 6, PARKED: 7, STOP: 8, POLE: 9, BALE: 10, TURBINE: 11, SHELTER: 12, PALM: 13, HEDGE: 14, CONTAINER: 15, FENCE: 16, UMBRELLA: 17, BOLLARD: 18, SIGN: 19, ROCK: 20, BARRIER: 21, PLANTER: 22, LAMP3: 23, CHEVRON: 24, SNOWPOLE: 25, CHEVRONR: 26 };
 export const KIND = { GLASS: 0, STONE: 1, BRICK: 2, APART: 3, SHOP: 4, WARE: 5, HOUSE: 6, PARKING: 7, BARN: 8, HANGAR: 9, TANK: 10, ROUND: 11, HAUSS: 12, GABLE: 13, FLAT: 14 };
 
 const n1 = new Noise2(SEED), n2 = new Noise2(SEED + 7), n3 = new Noise2(SEED + 19);

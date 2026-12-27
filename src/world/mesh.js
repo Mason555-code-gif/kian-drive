@@ -19,17 +19,17 @@ function quadN(g, p, n, uv, A, B, e, f, k) {
 // ------------------------------------------------------------------ country roads
 export function lineChunks(L) { const n = L.p.length / 4, C = 48, out = []; for (let i = 0; i < (L.closed ? n : n - 1); i += C) out.push([i, Math.min(i + C, L.closed ? n : n - 1)]); return out; }
 
-export function buildLine(L, i0, i1, juncs) {
+export function buildLine(L, i0, i1, juncs, grid = null) {
   const g = new Geo(4096, 8192), P = L.p, n = P.length / 4, hw = L.hw, rows = [], R = L.race, type = R ? R.surf : L.taxi ? S.PLAIN : L.cls, E = R ? R.fin : L.len;
   const at = (i) => { i = L.closed ? (i + n) % n : clamp(i, 0, n - 1); return i; };
-  const Z = [0, 0, 0, 0];
+  const Z = [0, 0, 0, 0], lay = R && R.street && grid ? (x, z, y) => grid.roadB(x, z, y) : (x, z, y) => y;
   const frame = (i) => { const a = at(i - 1) * 4, b = at(i + 1) * 4; let dx = P[b] - P[a], dz = P[b + 2] - P[a + 2]; const l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l, dx / l, dz / l, (P[b + 1] - P[a + 1]) / l]; };
   const mouths = L.cls === RC_HWY ? juncs.map((j) => j.i) : [];
   for (let i = i0; i <= i1; i++) {
     const k = at(i) * 4, f = frame(i), x = P[k], y = P[k + 1], z = P[k + 2], s = i === n && L.closed ? L.len : P[k + 3], fl = L.br[at(i)], nl = Math.hypot(f[4], 1), nx = (-f[2] * f[4]) / nl, ny = 1 / nl, nz = (-f[3] * f[4]) / nl;
     // Flare open ends into the road they meet
     const de = L.closed ? 99 : Math.min(i, n - 1 - i) * 8, fw = L.cls === RC_LINK || L.cls === 4 ? 7 * smooth(26, 8, de) : 0, w = hw + fw, m = mouths.some((q) => Math.abs(q - at(i)) <= 2) ? 1 : 0;
-    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, y + dy, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, E, t, R ? hw : m + (L.closed ? 0 : 8));
+    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, lay(x + f[0] * l, z + f[1] * l, y) + dy, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, E, t, R ? hw : m + (L.closed ? 0 : 8));
     const br = fl & 1, sw = R ? R.sw : 2.6, sy = br ? -0.02 : R ? R.sy : -0.95, SH = R ? R.sh : S.SHOULDER; row.push(V(-w - sw, sy, SH), V(-w, 0, SH), V(-w, 0, type), V(-w * 0.5, 0.0, type), V(0, 0.0, type), V(w * 0.5, 0.0, type), V(w, 0, type), V(w, 0, SH), V(w + sw, sy, SH));
     rows.push(row);
     if (i > i0) { const a = rows[rows.length - 2]; for (const c of [0, 2, 3, 4, 5, 7]) g.quad(a[c], a[c + 1], row[c + 1], row[c]); }
@@ -37,7 +37,7 @@ export function buildLine(L, i0, i1, juncs) {
   // Barriers, rails, bridge structure
   for (let i = i0; i < i1; i++) {
     const a = at(i), b = at(i + 1), fa = L.br[a], fb = L.br[b], both = fa & fb, A = frame(a), B = frame(b), ka = a * 4, kb = b * 4, s0 = P[ka + 3], s1 = b === 0 ? L.len : P[kb + 3];
-    const pt = (F0, k, l, dy) => [P[k] + F0[0] * l, P[k + 1] + dy, P[k + 2] + F0[1] * l];
+    const pt = (F0, k, l, dy) => [P[k] + F0[0] * l, lay(P[k] + F0[0] * l, P[k + 2] + F0[1] * l, P[k + 1]) + dy, P[k + 2] + F0[1] * l];
     const strip = (l0, y0, l1, y1, nl, nyy, t) => quadN(g, [pt(A, ka, l0, y0), pt(B, kb, l0, y0), pt(B, kb, l1, y1), pt(A, ka, l1, y1)], [A[0] * nl, nyy, A[1] * nl], [[0, s0], [0, s1], [1, s1], [1, s0]], Z, Z, L.len, t, 0);
     for (const sd of [-1, 1]) if (both & (sd < 0 ? 2 : 4)) {
       const e = sd * (hw + 0.75);
@@ -100,7 +100,7 @@ export function buildGround(grid, c) {
   const g = new Geo(8192, 16384), p = [0, 0];
   const V = (u, v, dy, t, a, b, e = 0, k = 0, n = null) => { grid.toWorld(u, v, p); return g.vert(p[0], grid.h(u, v) + dy, p[1], n ? n[0] : 0, n ? n[1] : 1, n ? n[2] : 0, a, b, Z4, Z4, e, t, k); };
   const patch = (u0, v0, u1, v1, dy, t, fa, step = 14, e = 0, k = 0) => { if (grid.hn) step = 5; const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step)), I = []; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { const u = lerp(u0, u1, a / nu), v = lerp(v0, v1, b / nv), q = fa ? fa(u, v) : [u, v]; I.push(V(u, v, dy, t, q[0], q[1], e, k)); } for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const q = b * (nu + 1) + a; g.quad(I[q + nu + 1], I[q + nu + 2], I[q + 1], I[q]); } };
-  const cs = Math.cos(grid.ang || 0), sn = Math.sin(grid.ang || 0), rc = grid.majors ? 6 : 4;
+  const cs = Math.cos(grid.ang || 0), sn = Math.sin(grid.ang || 0), rc = grid.rc || (grid.majors ? 6 : 4);
   const type = (hw) => (hw === 11 ? 2 : hw === 7 ? 1 : 8);
   const gate = (i, j, du, dv) => (grid.gates || []).some((q) => q[0] === i && q[1] === j && q[2] === du && q[3] === dv);
   for (let j = c[1]; j < c[3]; j++) for (let i = c[0]; i < c[2]; i++) {
@@ -214,6 +214,15 @@ export function building(g, R, o, lod) {
     }
     // Old-town house: narrow, painted, gable to the street
     case KIND.GABLE: {
+      if (style > 7) { // San Francisco row house: pastel paint, a bay window over the garage, white trim and a tall false front
+        const col = jit([[206, 184, 196], [174, 200, 206], [222, 206, 160], [186, 204, 178], [214, 178, 152], [178, 184, 212], [226, 220, 206], [198, 152, 142]][(b.seed + style) % 8], r, 14), wh = [238, 236, 228], ac = jit(pal.sign[(b.seed >> 4) % 8], r, 20).map((q) => (q * 0.55 + 40) | 0), base = rect(w, d), n = Math.max(2, Math.round(h / 3.1)), fh = h / n, bays = Math.max(2, Math.round(w / 2.6)), sd = b.seed & 1 ? 1 : -1, bx = sd * w * 0.2, X = w / 2, Z = d / 2;
+        b.wall(base, -1, 0.35, F.TRIM, 4, 1, [150, 144, 136]); b.wall(base, 0.35, h, F.HOUSE, w / bays, fh, col); b.cap(base, h, F.ROOF, [120, 116, 110]);
+        if (hi) {
+          const bw = Math.min(3.5, w * 0.46), p = [[bx - bw / 2, Z - 0.1], [bx + bw / 2, Z - 0.1], [bx + bw / 2 - 0.75, Z + 1.15], [bx - bw / 2 + 0.75, Z + 1.15]]; b.wall(p, fh, h - 0.35, F.HOUSE, 1.5, fh, col); for (let f = 1; f <= n; f++) { const y = f === n ? h - 0.35 : f * fh; b.wall(inset(p, -0.1), y - 0.16, y + 0.16, F.TRIM, 2, 0.3, wh); b.cap(inset(p, -0.1), y + 0.16, F.TRIM, wh); }
+          b.box(0, h - 0.3, Z + 0.22, w + 0.04, 0.6, 0.7, F.TRIM, wh, { bottom: true }); for (let q = -X + 0.4; q < X - 0.2; q += 0.8) b.box(q, h - 0.6, Z + 0.24, 0.16, 0.32, 0.42, F.TRIM, wh); const top = (b.seed >> 2) % 3; if (top === 0) b.slope([[-X * 0.9, h + 0.3, Z + 0.3], [X * 0.9, h + 0.3, Z + 0.3], [0, h + 0.3 + w * 0.36, Z + 0.3]], F.WALL, ac, [[0, 0], [w, 0], [w / 2, 1]]); else if (top === 1) b.box(0, h + 0.25, Z + 0.1, w * 0.96, 1.15, 0.3, F.WALL, col, { top: F.TRIM, topCol: wh }); else b.box(bx, h + 0.25, Z + 0.1, bw, 1.7, 0.34, F.WALL, ac, { top: F.TRIM, topCol: wh });
+          b.box(bx, 0, Z + 0.05, 2.7, 2.3, 0.12, F.DOOR, jit([224, 220, 210], r, 24), { bw: 2.7, fh: 2.3 }); const dx = -sd * w * 0.27; b.box(dx, 0, Z + 0.55, 1.5, 0.9, 1.1, F.TRIM, [176, 170, 160]); b.box(dx, 0.9, Z + 0.06, 1.05, 2.2, 0.14, F.DOOR, ac, { bw: 1.05, fh: 9 }); b.box(dx, 3.2, Z + 0.5, 1.7, 0.2, 1.1, F.TRIM, wh, { bottom: true }); for (const e of [-1, 1]) b.box(dx + e * 0.74, 0.9, Z + 0.92, 0.13, 2.3, 0.13, F.TRIM, wh);
+        } break;
+      }
       const col = jit([[212, 158, 104], [190, 100, 78], [222, 194, 132], [152, 168, 152], [222, 214, 198], [140, 154, 172], [198, 176, 150]][(b.seed + style) % 7], r, 16), rc = jit(pal.roof[(b.seed >> 3) % 6], r, 18), base = rect(w, d), n = Math.max(2, Math.round(h / 3)), fh = h / n, bays = Math.max(2, Math.round(w / 2.5)), rh = Math.min(6.5, w * (0.46 + 0.16 * r())), X = w / 2, shop = r() < 0.4, wood = [74, 56, 44]; b.wall(base, -1, 0.35, F.TRIM, 4, 1, [128, 122, 112]);
       if (shop) { b.wall(base, 0.35, fh, F.SHOP, 4.2, fh, col); b.wall(base, fh, h, F.HOUSE, w / bays, fh, col, { v0: 1 }); } else b.wall(base, 0.35, h, F.HOUSE, w / bays, fh, col);
       for (const s of [-1, 1]) { b.slope([[s * (X + 0.12), h - 0.1, -d / 2 - 0.35], [s * (X + 0.12), h - 0.1, d / 2 + 0.35], [0, h + rh, d / 2 + 0.35], [0, h + rh, -d / 2 - 0.35]], F.TILE, rc, [[0, 0], [d, 0], [d, 5], [0, 5]]); b.slope([[-X, h, (s * d) / 2], [X, h, (s * d) / 2], [0, h + rh - 0.12, (s * d) / 2]], F.WALL, col, [[0, 0], [w, 0], [w / 2, 1]]); }
@@ -226,6 +235,11 @@ export function building(g, R, o, lod) {
     }
     case KIND.WARE: { const col = jit(pal.metal[style % 6], r, 20), base = rect(w, d); b.wall(base, -1, 0.9, F.TRIM, 4, 1, [130, 130, 128]); b.wall(base, 0.9, h, F.METAL, 1, h, col); const e = 2.2; b.slope([[-w / 2 - 0.4, h, -d / 2 - 0.4], [w / 2 + 0.4, h, -d / 2 - 0.4], [w / 2 + 0.4, h + e, 0], [-w / 2 - 0.4, h + e, 0]], F.METAL, col, [[0, 0], [w, 0], [w, 1], [0, 1]]); b.slope([[-w / 2 - 0.4, h, d / 2 + 0.4], [w / 2 + 0.4, h, d / 2 + 0.4], [w / 2 + 0.4, h + e, 0], [-w / 2 - 0.4, h + e, 0]], F.METAL, col, [[0, 0], [w, 0], [w, 1], [0, 1]]); for (const s of [-1, 1]) b.slope([[(s * w) / 2, h, -d / 2], [(s * w) / 2, h, d / 2], [(s * w) / 2, h + e, 0]], F.METAL, col, [[0, 0], [d, 0], [d / 2, 1]]); if (hi) for (let x = -w / 2 + 6; x < w / 2 - 4; x += 9) { b.box(x, 0, -d / 2 - 0.05, 4.2, 4.4, 0.16, F.DOOR, [206, 206, 200], { bw: 4.2, fh: 4.4 }); } break; }
     case KIND.HOUSE: {
+      if (style > 5) { // Alpine chalet: white ground floor, dark timber above, low wide roof and balconies
+        const base = rect(w, d), wood = jit([[96, 58, 34], [74, 46, 30], [122, 78, 46]][style % 3], r, 16), rc = jit([84, 70, 62], r, 16), g0 = Math.min(h - 2.6, 3 + Math.max(0, h - 9.4)), rh = w * 0.24, X = w / 2 + 1.7, Zz = d / 2 + 2, y = h - 0.55; b.wall(base, -2, 0.3, F.TRIM, 4, 1, [128, 124, 118]); b.wall(base, 0.3, g0, F.HOUSE, 2.8, g0 - 0.3, [236, 232, 222]); b.wall(base, g0, h, F.HOUSE, 2.8, (h - g0) / Math.max(1, Math.round((h - g0) / 3)), wood);
+        for (const s of [-1, 1]) { b.slope([[s * X, y, -Zz], [s * X, y, Zz], [0, y + rh, Zz], [0, y + rh, -Zz]], F.TILE, rc, [[-Zz, 0], [Zz, 0], [Zz, X], [-Zz, X]]); b.slope([[-w / 2, h, (s * d) / 2], [w / 2, h, (s * d) / 2], [0, h + rh * 0.8, (s * d) / 2]], F.WALL, wood, [[0, 0], [w, 0], [w / 2, 1]]); if (hi) quadN(g, [b.P(s * X, y - 0.05, -Zz), b.P(s * X, y - 0.05, Zz), b.P(0, y + rh - 0.05, Zz), b.P(0, y + rh - 0.05, -Zz)], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [90, 60, 38, 0], b.B, 1, F.TRIM, 1); }
+        if (hi) { for (let f = g0; f < h - 2; f += 3) { b.box(0, f, d / 2 + 0.6, w + 0.6, 0.14, 1.2, F.TRIM, wood); b.box(0, f + 0.14, d / 2 + 1.15, w + 0.6, 0.9, 0.08, F.TRIM, wood.map((c) => c * 0.8)); b.box(0, f + 0.95, d / 2 + 1.2, w - 0.6, 0.22, 0.24, F.TRIM, [178, 44, 40]); } b.box(w * 0.24, h, -d * 0.2, 0.9, rh + 0.7, 0.9, F.TRIM, [222, 218, 208]); b.box(-w * 0.2, 0.05, d / 2 + 0.03, 1.1, 2.1, 0.1, F.DOOR, [96, 60, 36], { bw: 1, fh: 9 }); } break;
+      }
       const col = jit(pal.house[style % 6], r, 22), rc = jit(pal.roof[(style + ((r() * 6) | 0)) % 6], r, 20), base = rect(w, d), hip = r() < 0.45, ov = 0.55, rh = 1.9 + r() * 1.3; b.wall(base, -1, 0.3, F.TRIM, 4, 1, [132, 128, 122]); b.wall(base, 0.3, h, F.HOUSE, 2.6, (h - 0.3) / Math.round(h / 3), col);
       const X = w / 2 + ov, Zz = d / 2 + ov, y = h - 0.12, rx = hip ? Math.max(0.4, X - Zz) : X; for (const s of [-1, 1]) { b.slope([[-X, y, s * Zz], [X, y, s * Zz], [rx, y + rh, 0], [-rx, y + rh, 0]], F.TILE, rc, [[-X, 0], [X, 0], [rx, Zz], [-rx, Zz]]); if (hip) b.slope([[s * X, y, -Zz], [s * X, y, Zz], [s * rx, y + rh, 0]], F.TILE, rc, [[-Zz, 0], [Zz, 0], [0, Zz]]); else b.slope([[(s * w) / 2, h, -d / 2], [(s * w) / 2, h, d / 2], [(s * w) / 2, h + rh * 0.86, 0]], F.WALL, col, [[0, 0], [d, 0], [d / 2, 1]]); }
       if (hi) { for (const s of [-1, 1]) quadN(g, [b.P(-X, y - 0.02, s * Zz), b.P(X, y - 0.02, s * Zz), b.P(X, y - 0.02, s * (d / 2 - 0.1)), b.P(-X, y - 0.02, s * (d / 2 - 0.1))], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [236, 234, 228, 0], b.B, 1, F.TRIM, 1);

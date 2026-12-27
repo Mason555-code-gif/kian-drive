@@ -8,7 +8,7 @@ const KEYS = [['W A S D', 'Drive or walk'], ['Space', 'Handbrake: hold it and st
 const TABS = [['picture', 'Graphics'], ['sound', 'Sound'], ['drive', 'Driving'], ['world', 'World'], ['account', 'Account'], ...(TOUCH ? [] : [['keys', 'Controls']])];
 export class Menu {
   constructor(game, api, perf, acct, music) { this.g = game; this.api = api; this.perf = perf; this.a = acct; this.m = music; this.tab = 'picture'; this.panel = new AccountPanel(acct, game.prof, api, 'tab'); this.el = h('div.win.dlg', { id: 'menu', hidden: true }); }
-  open(tab) { if (TABS.some((t) => t[0] === tab)) this.tab = tab; this.draw(); }
+  open(tab) { if (TABS.some((t) => t[0] === tab)) this.tab = tab; if ((this.tab === 'world' || this.tab === 'account') && this.api.where() === 'race') this.tab = 'picture'; this.draw(); }
   // ---- building blocks
   set(k, v) { this.g.prof.set[k] = v; this.g.prof.save(); }
   seg(t, k, opts, fn, note) { const s = this.g.prof.set; return h('div.sec', {}, h('h4', {}, t), h('div.segs', { role: 'group', 'aria-label': t }, opts.map(([v, n]) => h('button.chip', { 'aria-pressed': String(s[k] === v), onclick: () => { this.set(k, v); if (fn) fn(v); this.g.snd.click(); this.draw(); } }, n))), note ? h('p.snote', {}, note) : null); }
@@ -16,7 +16,7 @@ export class Menu {
   sw(t, on, fn, note) { return h('label.swt', {}, h('span', {}, h('b', {}, t), note ? h('small', {}, note) : null), h('input', { type: 'checkbox', role: 'switch', checked: on, onchange: (e) => { fn(e.target.checked); this.g.snd.click(); } })); }
   draw() {
     const top = this.scr && this.shown === this.tab ? this.scr.scrollTop : 0; this.scr = h('div.pane', { role: 'tabpanel' }, this[this.tab]()); this.shown = this.tab; const home = this.api.where() === 'home';
-    const nav = h('div.stabs', { role: 'tablist', 'aria-label': 'Settings' }, TABS.map(([k, n]) => h('button', { role: 'tab', 'data-t': k, 'aria-selected': String(k === this.tab), onclick: () => { this.tab = k; this.g.snd.click(); this.draw(); } }, n)));
+    const nav = h('div.stabs', { role: 'tablist', 'aria-label': 'Settings' }, TABS.filter(([k]) => (k !== 'world' && k !== 'account') || this.api.where() !== 'race').map(([k, n]) => h('button', { role: 'tab', 'data-t': k, 'aria-selected': String(k === this.tab), onclick: () => { this.tab = k; this.g.snd.click(); this.draw(); } }, n)));
     clear(this.el).append(h('div.sheet', {}, h('header', {}, h('h2', { style: { display: 'block' } }, 'Settings'), h('div.hb', {}, home ? null : h('button.btn', { onclick: () => this.api.home() }, 'Main menu'), home ? null : h('button.sign-btn', { onclick: () => this.api.close() }, 'Resume'), h('button.x', { ariaLabel: 'Close settings', onclick: () => this.api.close() }, ICON.x()))), h('div.sbody', {}, nav, this.scr))); this.scr.scrollTop = top; const sel = nav.querySelector('[aria-selected=true]'); if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - nav.clientWidth / 2 + sel.offsetWidth / 2;
   }
   // ---- tabs

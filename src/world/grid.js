@@ -63,6 +63,13 @@ export class Grid {
     for (let k = 0; k < 2; k++) { const jj = j + k; if (jj >= 0 && jj < this.nv && Math.abs(v - this.V[jj]) <= this.vw[jj] && (this.hasH(i, jj) || this.hasH(i - 1, jj) && u - this.U[i] < 11)) return 1; }
     return 0;
   }
+  // The same, eased into the road's own height y over the last few metres before the streets end
+  roadB(x, z, y) { const q = this.roadY(x, z); if (q === null) return y; const o = this._r, d = Math.min(o[0] - this.U[0] + this.uw[0], this.U[this.nu - 1] + this.uw[this.nu - 1] - o[0], o[1] - this.V[0] + this.vw[0], this.V[this.nv - 1] + this.vw[this.nv - 1] - o[1]); return d > 22 ? q : y + (q - y) * smooth(0, 22, d); }
+  // Height of a racing road laid over these streets, or null away from them. It rises over kerbs where it leaves the street.
+  roadY(x, z) {
+    const o = this._r || (this._r = [0, 0]); this.toUV(x, z, o); const u = o[0], v = o[1], a = this.uw[0], b = this.vw[0]; if (u < this.U[0] - a || u > this.U[this.nu - 1] + a || v < this.V[0] - b || v > this.V[this.nv - 1] + b) return null;
+    const l = this.lots[0]; let k = 0; if (l && l.crooked) { const d = Math.max(l.u0 - u, u - l.u1, l.v0 - v, v - l.v1); k = 0.17 * smooth(5, 0.6, d); } return this.h(u, v) + 0.06 + k;
+  }
   // Which signal phase offset a node uses (seconds).
   phase(i, j) { return (i * 3.5 + j * 5) % 26; }
 }

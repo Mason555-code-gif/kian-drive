@@ -7,7 +7,7 @@ export const START = 60; // the start line sits this far along every road
 
 export const MAPS = {
   tokyo: {
-    name: 'Tokyo', when: 'Night', line: 'Elevated expressways, neon and the bay', hour: 21.6, weather: 'race', wet: 0.38, clouds: 0.35, fog: 1.15, glow: [0.0075, 0.0052, 0.0066], surf: 40, flow: 1, sound: 1,
+    name: 'Tokyo', when: 'Night', line: 'Elevated expressways, neon and the bay', hour: 21.6, weather: 'race', wet: 0.38, clouds: 0.35, fog: 1.15, glow: [0.0075, 0.0052, 0.0066], neon: 0.8, surf: 40, flow: 1, sound: 1,
     tracks: [
       { id: 'inner', name: 'Inner Circle', kind: 'loop', hw: 6.4, r: 150, sm: 34, level: 2, about: 'A tight ring of two-lane expressway between the towers. Constant corners, no room for mistakes.',
         p: [[430, -1010, 15], [380, -1420, 12, 120], [40, -1640, 11, 170], [-330, -1560, 14, 110], [-700, -1790, 17, 130], [-1180, -1830, 19, 140], [-1560, -1500, 17, 150], [-1490, -1060, 13, 120], [-1760, -700, 15, 120], [-1620, -260, 20, 150], [-1130, -90, 22, 130], [-860, -330, 18, 90], [-420, -250, 14, 100], [-130, 70, 16, 120], [330, -60, 19, 130], [560, -520, 18, 160]] },
@@ -18,7 +18,7 @@ export const MAPS = {
     ],
   },
   shanghai: {
-    name: 'Shanghai', when: 'Night', line: 'River bridges and the tallest skyline in the game', hour: 20.9, weather: 'race', wet: 0.3, clouds: 0.3, fog: 1.35, glow: [0.0062, 0.0048, 0.0092], surf: 40, flow: 1, sound: 1,
+    name: 'Shanghai', when: 'Night', line: 'River bridges and the tallest skyline in the game', hour: 20.9, weather: 'race', wet: 0.3, clouds: 0.3, fog: 1.35, glow: [0.0062, 0.0048, 0.0092], neon: 1.5, surf: 40, flow: 1, sound: 1,
     tracks: [
       { id: 'twin', name: 'Twin Bridges', kind: 'loop', hw: 7.4, r: 260, sm: 50, level: 2, about: 'A lap around the river: over the north bridge, down the old bank, back over the south bridge.',
         p: [[1660, -500, 15], [1420, -1010, 17, 260], [820, -1290, 34], [-330, -1330, 48, 900], [-1020, -1300, 26, 260], [-1310, -850, 15, 230], [-1180, -300, 14, 260], [-1330, 260, 15, 220], [-1040, 760, 18, 240], [-430, 1110, 34, 400], [480, 1240, 48, 900], [1180, 1130, 26, 260], [1540, 640, 15, 240], [1420, 90, 14, 220]], spans: [{ near: [-360, -1330], len: 760, kind: 'stay', tint: 2, tower: 118 }, { near: [470, 1240], len: 760, kind: 'stay', tint: 3, tower: 118 }] },

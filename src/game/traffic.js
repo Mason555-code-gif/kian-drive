@@ -9,8 +9,8 @@ import { PROP } from '../world/plan.js';
 import { rng, clamp, lerp, sat, wrapPi, damp } from '../math.js';
 
 const MIX = [['t_sedan', 5], ['t_suv', 5], ['gti', 3], ['t_van', 2], ['rs6', 1.4], ['m4', 1.4], ['mifa9', 1], ['taycan', 1.2], ['t_truck', 1], ['t_bus', 0.7]];
-const ALL = [...CARS, ...TRAFFIC], MASS = { t_sedan: 1500, t_suv: 1900, t_van: 2300, t_truck: 7500, t_bus: 12000 };
-const COL = [[0.72, 0.72, 0.71], [0.012, 0.012, 0.014], [0.28, 0.29, 0.31], [0.09, 0.1, 0.11], [0.03, 0.06, 0.16], [0.32, 0.02, 0.018], [0.46, 0.47, 0.48], [0.05, 0.075, 0.06], [0.14, 0.11, 0.08], [0.6, 0.58, 0.52], [0.015, 0.03, 0.08], [0.2, 0.21, 0.23]];
+const ALL = [...CARS, ...TRAFFIC]; export const MASS = { t_sedan: 1500, t_suv: 1900, t_van: 2300, t_truck: 7500, t_bus: 12000 };
+export const COL = [[0.72, 0.72, 0.71], [0.012, 0.012, 0.014], [0.28, 0.29, 0.31], [0.09, 0.1, 0.11], [0.03, 0.06, 0.16], [0.32, 0.02, 0.018], [0.46, 0.47, 0.48], [0.05, 0.075, 0.06], [0.14, 0.11, 0.08], [0.6, 0.58, 0.52], [0.015, 0.03, 0.08], [0.2, 0.21, 0.23]];
 const FAR = 58, CAP = 90;
 // Which signal phase a street belongs to at one of its ends; curved streets can differ from end to end
 const axis = (e, n) => (e.ax ? e.ax[e.a === n ? 0 : 1] : e.axis);

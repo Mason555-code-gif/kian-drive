@@ -105,8 +105,8 @@ export function groundMaterial() {
 // ------------------------------------------------------------------ facades with interior mapping
 export function buildingMaterial(signs) {
   return std({ roughness: 0.85, metalness: 0 }, {
-    uniforms: { tSign: { value: signs } }, vp: `attribute vec3 aX; attribute vec4 aA,aB; varying vec2 vF; flat varying vec3 vX; flat varying vec4 vA,vB;`, vm: `vF=uv; vX=aX; vA=aA; vB=aB;`,
-    fp: /* glsl */`varying vec2 vF; flat varying vec3 vX; flat varying vec4 vA,vB; uniform sampler2D tSign;
+    uniforms: { tSign: { value: signs }, uNeon: G.uNeon }, vp: `attribute vec3 aX; attribute vec4 aA,aB; varying vec2 vF; flat varying vec3 vX; flat varying vec4 vA,vB;`, vm: `vF=uv; vX=aX; vA=aA; vB=aB;`,
+    fp: /* glsl */`varying vec2 vF; flat varying vec3 vX; flat varying vec4 vA,vB; uniform sampler2D tSign; uniform float uNeon;
       float boxc(vec2 f,vec4 r,vec2 aa){ vec2 a=clamp((f-r.xy)/aa+.5,0.,1.),b=clamp((r.zw-f)/aa+.5,0.,1.); return a.x*a.y*b.x*b.y; }
       vec3 room(vec2 f,vec2 cell,vec2 dim,vec3 v,float seed,out float lit){ // v: tangent-space view ray, z into the room
         vec3 rd=vec3(v.xy/dim,v.z/5.5); vec3 p=vec3(f,0.); vec3 t3=(step(0.,rd)-p)/rd; float t=min(t3.x,min(t3.y,t3.z)); vec3 h=p+rd*t; float hs=h21(cell+seed*37.),h2=h21(cell*1.7+seed*11.);
@@ -142,6 +142,8 @@ export function buildingMaterial(signs) {
         if(ty==10){ c=mix(c,vec3(.03),open); E+=vec3(.9,.95,1.)*.10*open*uNight*(1.-rf.y*.3); E+=vec3(.05)*open*day*.4; }
         else { float edge=smoothstep(0.,.07,min(rf.x,1.-rf.x))*smoothstep(0.,.09,1.-rf.y); float sh=mix(1.,.45+.55*edge,fade*step(1.5,float(ty))); vec3 gc=ty==1?gt*.55:vec3(.018,.022,.026); float tr=ty==1?.38:ty==5?.95:.72; if(ty==1){ tr*=1.-mul; } c=mix(c,gc*sh,win); E+=it*win*tr*sh; R=mix(R,ty==1?.07:.09,win); Mt=mix(Mt,ty==1?.62:.0,win); if(ty!=1)gls=win*.55; }
       }
+      // Light shows on tall glass towers: running waves, upright lines or bands, one colour per building
+      if(ty==1&&uNeon*uNight>.01){ float pick=fract(seed*7.31), md=fract(seed*13.7); if(pick<.62){ float hq=fract(seed*3.17)*6.; vec3 nc=hq<1.?vec3(.04,.42,1.):hq<2.?vec3(1.,.07,.42):hq<3.?vec3(.36,.1,1.):hq<4.?vec3(1.,.42,.07):hq<5.?vec3(.75,.88,1.):vec3(.04,.8,.72); float far=smoothstep(.35,.9,px), m; if(md<.4)m=mix(mul,.2,far)*(.15+.85*smoothstep(-.2,.9,sin(cell.y*.32-uTime*1.1+seed*9.))); else if(md<.72)m=mix((1.-smoothstep(.05,.05+aa.x,abs(f.x-.06)))*step(mod(cell.x,3.),.5),.05,far)*1.7; else m=mix(mul*step(mod(cell.y,5.),.5),.04,far)*1.8; E+=nc*m*uNeon*uNight*1.15*smoothstep(12.,30.,hm); } }
       diffuseColor.rgb=c*ao; diffuseColor.rgb*=mix(1.,.78,uWet*.6*(1.-win)); vec3 wn3=normalize(wN+tg*nd.x*fade+up*nd.y*fade);`,
     fn: /* glsl */`normal=normalize(mat3(viewMatrix)*wn3); { float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),5.); gRefl=win*mix(.05,.9,fr)*step(R,.2)*.9; if(ty==1)gRefl=max(gRefl,win*.35); }`,
     // Glass picks up extra sky reflection beyond the dielectric default

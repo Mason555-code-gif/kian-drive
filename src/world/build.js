@@ -157,7 +157,7 @@ export function fillGrid(g, B, props, lands) {
       }
       // Narrow painted houses, wall to wall along the street
       case 'rows': {
-        const f = (u, v, bw, bd, rot) => { const k = r(); put(k < 0.78 ? KIND.GABLE : k < 0.9 ? KIND.BRICK : KIND.APART, u, v, bw - 0.02, bd, k < 0.78 ? 8.5 + ((r() * 2) | 0) * 3 : 10 + r() * 6, rot, (r() * 65535) | 0, (r() * 6) | 0); };
+        const f = (u, v, bw, bd, rot) => { const k = r(); const g8 = k < 0.86; put(g8 ? KIND.GABLE : k < 0.93 ? KIND.BRICK : KIND.APART, u, v, bw - 0.02, bd, g8 ? 9.3 + ((r() * 2) | 0) * 3 : 10 + r() * 6, rot, (r() * 65535) | 0, ((r() * 6) | 0) + (g8 ? 8 : 0)); };
         perimeter(Math.min(15, id * 0.36), 7.4, 9.6, f); trees(5, u0 + 20, u1 - 20, v0 + 20, v1 - 20); break;
       }
       case 'none': break;

@@ -40,6 +40,8 @@ export class Sound {
   click() { this.tone(1150, 0.05, 0.1, 'sine', 900); } hover() { this.tone(1500, 0.025, 0.025, 'sine'); }
   cash() { [880, 1174, 1568].forEach((f, i) => this.tone(f, 0.22, 0.1, 'triangle', f, i * 0.07)); }
   deny() { this.tone(220, 0.16, 0.12, 'square', 180); } wrench() { this.burst(this.white, 'bandpass', 3100, 5, 0.3, 0.08, undefined, this.ui); setTimeout(() => this.burst(this.white, 'bandpass', 2600, 5, 0.28, 0.1, undefined, this.ui), 95); }
+  beep(k) { this.tone(k ? 1175 : 587, k ? 0.7 : 0.22, 0.13, 'square', k ? 1175 : 587); }
+  tick() { this.tone(880, 0.16, 0.08, 'triangle', 1320); }
   chime() { [659, 988].forEach((f, i) => this.tone(f, 0.5, 0.09, 'sine', f, i * 0.12)); }
 }
 void lerp;

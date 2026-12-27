@@ -12,7 +12,8 @@ export const write = (k, v) => { try { if (v === null) localStorage.removeItem(k
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 // Turns whatever was stored into a complete, safe save
 export function tidy(raw) {
-  const d = obj(raw), o = { cash: num(d.cash, 50000), earned: num(d.earned), dist: num(d.dist), cars: [], next: num(d.next, 1), active: d.active ?? null, seen: Array.isArray(d.seen) ? d.seen.filter((s) => typeof s === 'string') : [], best: obj(d.best), helped: num(d.helped) };
+  const d = obj(raw), o = { cash: num(d.cash, 50000), earned: num(d.earned), dist: num(d.dist), cars: [], next: num(d.next, 1), active: d.active ?? null, seen: Array.isArray(d.seen) ? d.seen.filter((s) => typeof s === 'string') : [], best: obj(d.best), races: {}, helped: num(d.helped) };
+  for (const k in obj(d.races)) { const q = d.races[k]; if (/^[a-z]+-[a-z]+$/.test(k) && q && q.t > 5 && q.t < 36000) o.races[k] = { t: +q.t, car: typeof q.car === 'string' ? q.car : '', splits: Array.isArray(q.splits) ? q.splits.slice(0, 4).map(Number) : [], at: num(q.at), n: Math.max(1, num(q.n)) }; }
   for (const c of Array.isArray(d.cars) ? d.cars : []) { if (!c || !SPEC_IDS.includes(c.id)) continue; const q = { ...c, k: typeof c.k === 'string' ? c.k : rid(), km: num(c.km), mods: { ...newMods(), ...obj(c.mods), tune: { ...newMods().tune, ...obj(obj(c.mods).tune) } }, look: { ...newLook(), ...obj(c.look) } }; if (!Number.isInteger(q.uid) || o.cars.some((e) => e.uid === q.uid)) q.uid = Math.max(o.next, ...o.cars.map((e) => e.uid + 1)); o.next = Math.max(o.next, q.uid + 1); o.cars.push(q); }
   if (!o.cars.some((c) => c.uid === o.active)) o.active = null; return o;
 }
