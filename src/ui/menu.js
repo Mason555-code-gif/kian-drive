@@ -2,7 +2,7 @@
 import { h, ICON, clear } from './dom.js';
 import { PRESETS, TOUCH } from '../gfx/pipeline.js';
 
-const KEYS = [['W A S D', 'Drive or walk'], ['Space', 'Handbrake, jump on foot'], ['F', 'Get in or out'], ['G', 'Cars'], ['M', 'Map'], ['C', 'Camera'], ['B', 'Look back'], ['R', 'Put car back on the road'], ['H', 'Horn'], ['L', 'Headlights'], ['Z  X  V', 'Left, right, hazards'], ['Q  E', 'Shift down, up (manual)'], ['Shift', 'Run on foot'], ['N', 'Skip an hour'], ['P', 'Frame rate readout']];
+const KEYS = [['W A S D', 'Drive or walk'], ['Space', 'Handbrake: hold it and steer to drift. Jump on foot'], ['Shift', 'Nitrous in the car, run on foot'], ['F', 'Get in or out'], ['G', 'Cars'], ['M', 'Map'], ['C', 'Camera'], ['B', 'Look back'], ['R', 'Put car back on the road'], ['H', 'Horn'], ['L', 'Headlights'], ['Z  X  V', 'Left, right, hazards'], ['Q  E', 'Shift down, up (manual)'], ['N', 'Skip an hour'], ['P', 'Frame rate readout']];
 export class Menu {
   constructor(game, api, perf) { this.g = game; this.api = api; this.perf = perf; this.el = h('div.win', { id: 'menu', hidden: true }); }
   open() { this.draw(); }

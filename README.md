@@ -38,11 +38,16 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | H, L | Horn, headlights |
 | Z X V | Left, right, hazard lights |
 | Q E | Shift down, up (manual) |
+| Shift | Nitrous in the car (fit it under Cars, Modify, Parts), run on foot |
 | N, P | Skip an hour, frame rate readout |
+
+### Drifting
+
+Hold the handbrake and steer: the steering sets how far the tail comes out. Let go of the handbrake and keep steering with the gas on to carry the slide, then straighten the steering to finish. With Driving help set to Off the handbrake is unassisted and will spin the car.
 
 ### On a phone
 
-On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake, with Get out, camera, reset and horn above. Tap the radar for the full map.
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, camera, reset and horn above. Tap the radar for the full map.
 
 The picture is drawn to a pixel budget for each quality level and then upscaled to the screen. Auto lowers the resolution only when that makes the game faster, and raises it again when it can. Settings shows the size being drawn and the frame rate. `?touch` in the address forces the phone layout on a computer.
 

@@ -40,6 +40,7 @@ for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, e
 
 // Upgrade catalogue. fx multiplies or adds onto the stats.
 export const PARTS = {
+  nitro: { name: 'Nitrous', ev: 'Battery boost', levels: ['None', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 4500, 12000, 29000], fx: [0, 0.35, 0.65, 1], unit: 'power' },
   engine: { name: 'Engine', ev: 'Motor', levels: ['Stock', 'Street', 'Sport', 'Race'], price: [0, 6500, 16000, 38000], fx: [0, 0.08, 0.17, 0.3], unit: 'power' },
   turbo: { name: 'Turbo', ev: 'Inverter', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 8000, 21000, 46000], fx: [0, 0.1, 0.22, 0.38], unit: 'power' },
   exhaust: { name: 'Exhaust', ev: null, levels: ['Stock', 'Sport', 'Straight pipe'], price: [0, 2800, 7200], fx: [0, 0.03, 0.06], unit: 'power' },
@@ -51,11 +52,13 @@ export const PARTS = {
   weight: { name: 'Weight', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stripped'], price: [0, 3500, 9500, 24000], fx: [0, 0.04, 0.09, 0.15], unit: 'mass' },
   aero: { name: 'Aero kit', levels: ['Stock', 'Street', 'Track'], price: [0, 3800, 12500], fx: [0, 120, 300], unit: 'downforce' },
 };
-export const newMods = () => ({ engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
+// Nitrous by stage: k extra power, push extra shove (g), t seconds in a full tank, fill seconds to refill, top extra top speed.
+export const NOS = [null, { k: 0.35, push: 0.1, t: 3.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 4.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 6.5, fill: 14, top: 0.1 }];
+export const newMods = () => ({ nitro: 0, engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
 // Stats with upgrades applied.
 export function tuned(id, m) {
   const s = { ...STATS[id] }; if (!m) return s; const t = m.tune || {}, f = (k) => PARTS[k].fx[m[k] || 0] || 0, pw = (1 + f('engine')) * (1 + f('turbo')) * (1 + f('exhaust')) * (1 + f('ecu')) * (0.92 + 0.08 * (t.boost ?? 1));
-  s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.base = STATS[id];
+  s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.nos = NOS[m.nitro || 0] || null; s.base = STATS[id];
   s.topE = s.top * Math.cbrt(pw); return s;
 }
 // 0..100 bars and an overall performance index.

@@ -14,7 +14,7 @@ const hold = (e, on, off) => { e.addEventListener('pointerdown', (q) => { q.prev
 
 export class Touch {
   constructor(game, action) {
-    this.g = game; const T = (this.t = game.touch = { t: 0, b: 0, s: 0, mx: 0, my: 0, run: false }), B = (c, label, kid) => h('button.' + c, { ariaLabel: label }, kid), tap = (c, l, k, f) => hold(B(c, l, k), f);
+    this.g = game; const T = (this.t = game.touch = { t: 0, b: 0, n: 0, s: 0, mx: 0, my: 0, run: false }), B = (c, label, kid) => h('button.' + c, { ariaLabel: label }, kid), tap = (c, l, k, f) => hold(B(c, l, k), f);
     // walking stick: starts wherever the thumb lands on the left side
     this.nub = h('i'); this.ring = h('div.ring', {}, this.nub); this.zone = h('div.stick.live', { role: 'application', 'aria-label': 'Walking stick. Push to the edge to run.' }, this.ring); let id = null, ox = 0, oy = 0; const R = 52;
     const at = (e) => { let x = e.clientX - ox, y = e.clientY - oy; const l = Math.hypot(x, y), k = l > R ? R / l : 1; x *= k; y *= k; this.nub.style.transform = `translate(${x}px,${y}px)`; const m = Math.min(1, l / R), d = m < 0.14 ? 0 : 1 / R; T.mx = x * d; T.my = -y * d; T.run = m > 0.93; this.ring.classList.toggle('run', T.run); };
@@ -26,9 +26,9 @@ export class Touch {
     const turn = (e) => { const b = this.steer.getBoundingClientRect(), v = clamp((e.clientX - b.left - b.width / 2) / (b.width * 0.25), -1, 1); T.s = Math.abs(v) < 0.08 ? 0 : -v; this.sl.classList.toggle('on', v < -0.08); this.sr.classList.toggle('on', v > 0.08); };
     this.dropSteer = () => { sid = null; T.s = 0; this.sl.classList.remove('on'); this.sr.classList.remove('on'); };
     this.steer.addEventListener('pointerdown', (e) => { e.preventDefault(); sid = e.pointerId; try { this.steer.setPointerCapture(sid); } catch { /* pointer already gone */ } turn(e); }); this.steer.addEventListener('pointermove', (e) => { if (e.pointerId === sid) turn(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) this.steer.addEventListener(n, (e) => { if (e.pointerId === sid) this.dropSteer(); });
-    // pedals: one thumb can roll from gas to brake
-    this.gas = h('span.gas', {}, 'Gas'); this.brk = h('span.brk', {}, 'Brake'); this.pedals = h('div.pedals.live', { role: 'group', 'aria-label': 'Brake and gas pedals. Hold brake at a standstill to reverse.' }, this.brk, this.gas); const feet = new Map();
-    const press = () => { const v = [...feet.values()]; T.t = v.includes('g') ? 1 : 0; T.b = v.includes('b') ? 1 : 0; this.gas.classList.toggle('on', !!T.t); this.brk.classList.toggle('on', !!T.b); }, foot = (e) => { const b = this.gas.getBoundingClientRect(); feet.set(e.pointerId, e.clientX > b.left - 4 ? 'g' : 'b'); press(); };
+    // pedals: one thumb can roll from gas to brake, or slide up from gas to nitrous
+    this.gas = h('span.gas', {}, 'Gas'); this.brk = h('span.brk', {}, 'Brake'); this.nitro = h('span.nitro', { hidden: true }, 'Nitro'); this.pedals = h('div.pedals.live', { role: 'group', 'aria-label': 'Brake, gas and nitrous. Hold brake at a standstill to reverse.' }, this.brk, h('div.right', {}, this.nitro, this.gas)); const feet = new Map();
+    const press = () => { const v = [...feet.values()]; T.n = v.includes('n') ? 1 : 0; T.t = T.n || v.includes('g') ? 1 : 0; this.nitro.classList.toggle('on', !!T.n); T.b = v.includes('b') ? 1 : 0; this.gas.classList.toggle('on', !!T.t); this.brk.classList.toggle('on', !!T.b); }, foot = (e) => { const b = this.gas.getBoundingClientRect(); feet.set(e.pointerId, e.clientX > b.left - 4 ? (!this.nitro.hidden && e.clientY < b.top - 3 ? 'n' : 'g') : 'b'); press(); };
     this.dropFeet = () => { feet.clear(); press(); }; this.pedals.addEventListener('pointerdown', (e) => { e.preventDefault(); try { this.pedals.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } foot(e); }); this.pedals.addEventListener('pointermove', (e) => { if (feet.has(e.pointerId)) foot(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) this.pedals.addEventListener(n, (e) => { feet.delete(e.pointerId); press(); });
     const space = (v) => { if (v) this.g.keys.Space = true; else delete this.g.keys.Space; };
     this.hand = hold(B('hand', 'Handbrake', 'Handbrake'), () => space(1), () => space(0)); this.tools = h('div.tools', {}, tap('out', 'Get out', [icon(I.out), h('small', {}, 'Get out')], () => action('KeyF')), tap('t', 'Change camera', icon(I.cam), () => action('KeyC')), tap('t', 'Put the car back on the road', icon(I.reset), () => action('KeyR')), hold(B('t', 'Horn', icon(I.horn)), () => game.snd.horn(true, game.entry.id), () => game.snd.horn(false)));
@@ -40,7 +40,7 @@ export class Touch {
   mode(m) { this.release(); this.foot.hidden = m === 'drive'; this.drive.hidden = m !== 'drive'; this.sync(this.nr, this.us); }
   // Buttons for whatever is in reach
   sync(near, use) {
-    this.nr = near; this.us = use; clear(this.ctx); const g = this.g; if (g.mode === 'drive') { this.gears.hidden = !g.veh || g.veh.auto || g.veh.rat.length < 2; } const el = [];
+    this.nr = near; this.us = use; clear(this.ctx); const g = this.g; const nos = !!(g.mode === 'drive' && g.veh && g.veh.st.nos); this.nitro.hidden = !nos; if (nos) this.nitro.textContent = g.veh.ev ? 'Boost' : 'Nitro'; this.g.touch && this.el && this.el.classList.toggle('nos', nos); if (g.mode === 'drive') { this.gears.hidden = !g.veh || g.veh.auto || g.veh.rat.length < 2; } const el = [];
     if (use) { const id = use.act[1], c = !use.label && CARS.find((q) => q.id === id); el.push(this.tap('go.sign', use.label || `Buy the ${c.name}`, use.label || `Buy, $RS ${dealerPrice(id).toLocaleString('en-US')}`, () => this.action('KeyE'))); } if (near) el.push(this.tap('go.sign', `Get in the ${g.car.S.name}`, 'Get in', () => this.action('KeyF')));
     this.ctx.append(...el); if (g.mode === 'drive' && use) this.drive.prepend(this.ctx); else if (this.ctx.parentNode !== this.acts) this.acts.prepend(this.ctx);
   }
