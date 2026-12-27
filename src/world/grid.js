@@ -1,0 +1,67 @@
+// A warped street grid (the city and each village). Pure functions so worker, physics and tests agree exactly.
+import { Noise2, sat, smooth, hash2 } from '../math.js';
+
+const wn = new Noise2(911);
+export const CURB = 0.15, RC = 6; // curb height, block corner radius
+
+export class Grid {
+  constructor(o) {
+    Object.assign(this, o);
+    this.cs = Math.cos(o.ang || 0); this.sn = Math.sin(o.ang || 0);
+    this.nu = this.U.length; this.nv = this.V.length;
+    this.bw = this.nu - 1; this.bh = this.nv - 1;
+    if (!this.lot) this.lot = new Int16Array(this.bw * this.bh).fill(-1); // block -> lot index
+    if (!this.lots) this.lots = [];
+    this.uR = Math.max(-this.U[0], this.U[this.nu - 1]); this.vR = Math.max(-this.V[0], this.V[this.nv - 1]);
+  }
+  // Superellipse radius: <1 inside the built-up area.
+  rad(u, v) { return Math.pow(Math.pow(Math.abs(u / this.uR), 3.2) + Math.pow(Math.abs(v / this.vR), 3.2), 1 / 3.2); }
+  off(u, v, o) {
+    const A = this.warpAmp; if (!A) { o[0] = 0; o[1] = 0; return o; }
+    const m = A * smooth(this.warpIn, this.warpIn + 900, Math.hypot(u, v));
+    o[0] = m * wn.at(u / 1300 + 5.2, v / 1300 + this.seed); o[1] = m * wn.at(u / 1300 - 8.1, v / 1300 + 40 + this.seed); return o;
+  }
+  toWorld(u, v, o) {
+    this.off(u, v, o); const a = u + o[0], b = v + o[1];
+    o[0] = this.cx + this.cs * a - this.sn * b; o[1] = this.cz + this.sn * a + this.cs * b; return o;
+  }
+  toUV(x, z, o) {
+    const dx = x - this.cx, dz = z - this.cz, a = this.cs * dx + this.sn * dz, b = -this.sn * dx + this.cs * dz;
+    if (!this.warpAmp) { o[0] = a; o[1] = b; return o; }
+    let u = a, v = b; for (let k = 0; k < 4; k++) { this.off(u, v, o); u = a - o[0]; v = b - o[1]; }
+    o[0] = u; o[1] = v; return o;
+  }
+  h(u, v) { return this.h0 + this.gu * u + this.gv * v + this.amp * Math.sin(u / 390 + 1.3) * Math.sin(v / 440 + 0.4); }
+  // Local heading of the +u axis after warping.
+  yaw(u, v) { const a = [0, 0], b = [0, 0]; this.toWorld(u - 2, v, a); this.toWorld(u + 2, v, b); return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+  lotAt(i, j) { return i < 0 || j < 0 || i >= this.bw || j >= this.bh ? -1 : this.lot[j * this.bw + i]; }
+  // Road segment existence. A road survives when it borders a block and is not swallowed by a merged lot.
+  hasH(i, j) { const a = this.lotAt(i, j - 1), b = this.lotAt(i, j); return i >= 0 && i < this.bw && (a >= 0 || b >= 0) && a !== b; }
+  hasV(i, j) { const a = this.lotAt(i - 1, j), b = this.lotAt(i, j); return j >= 0 && j < this.bh && (a >= 0 || b >= 0) && a !== b; }
+  find(A, x) { let lo = 0, hi = A.length - 1; if (x < A[0]) return -1; if (x >= A[hi]) return hi; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (A[m] <= x) lo = m; else hi = m; } return lo; }
+  // Surface under (u,v): 0 none, 1 road, 2 sidewalk/yard slab. Returns height via this.outY.
+  surf(u, v) {
+    const y = this.h(u, v); this.outY = y;
+    const i = this.find(this.U, u), j = this.find(this.V, v), L = this.lotAt(i, j);
+    if (L >= 0) {
+      const l = this.lots[L];
+      if (u > l.u0 && u < l.u1 && v > l.v0 && v < l.v1) {
+        const r = l.rc, dx = Math.max(l.u0 + r - u, u - (l.u1 - r), 0), dy = Math.max(l.v0 + r - v, v - (l.v1 - r), 0);
+        if (dx * dx + dy * dy <= r * r || dx === 0 || dy === 0) { this.outY = y + CURB; this.outLot = L; return 2; }
+      }
+      return 1;
+    }
+    for (let k = 0; k < 2; k++) { const ii = i + k; if (ii >= 0 && ii < this.nu && Math.abs(u - this.U[ii]) <= this.uw[ii] && (this.hasV(ii, j) || this.hasV(ii, j - 1) && v - this.V[j] < 11)) return 1; }
+    for (let k = 0; k < 2; k++) { const jj = j + k; if (jj >= 0 && jj < this.nv && Math.abs(v - this.V[jj]) <= this.vw[jj] && (this.hasH(i, jj) || this.hasH(i - 1, jj) && u - this.U[i] < 11)) return 1; }
+    return 0;
+  }
+  // Which signal phase offset a node uses (seconds).
+  phase(i, j) { return (i * 3.5 + j * 5) % 26; }
+}
+// Fixed 26 s cycle shared by AI, lamps (GLSL mirrors this) and HUD. axis 0 = u roads, 1 = v roads. 0 red,1 amber,2 green
+export function signal(t, off, axis) {
+  let p = (t + off + (axis ? 13 : 0)) % 26; if (p < 0) p += 26;
+  return p < 9.5 ? 2 : p < 11.8 ? 1 : 0;
+}
+export const gridHash = hash2;
+export const satu = sat;
