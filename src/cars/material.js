@@ -9,7 +9,7 @@ vec3 probeRad(vec3 rd,float rough){ float l=uProbe.x*pow(rough,.6); return textu
 `;
 const PHYS = THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = CC;').replace('material.clearcoatRoughness = clearcoatRoughness;', 'material.clearcoatRoughness = CCR;');
 const env = THREE.ShaderChunk.envmap_physical_pars_fragment;
-const IBL = env.replace(/return envMapColor\.rgb \* envMapIntensity;/, 'return uProbeOn>.5 ? probeRad(reflectVec,roughness) : envMapColor.rgb * envMapIntensity;');
+const IBL = env.replace(/return envMapColor\.rgb \* envMapIntensity;/, 'return uProbeOn>.5 ? probeRad(reflectVec,roughness) : envMapColor.rgb * envMapIntensity * mix(vec3(.13,.125,.12),vec3(1.),smoothstep(-.02,.42,reflectVec.y));');
 if (IBL === env) console.warn('car reflections: probe patch did not apply');
 
 export const LIGHTS = 9;
