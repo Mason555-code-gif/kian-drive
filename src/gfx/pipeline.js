@@ -1,6 +1,6 @@
 // Frame graph: G-buffer scene -> AO -> ray-marched reflections -> atmosphere resolve -> TAA -> bloom / light shafts -> film output.
 import * as THREE from 'three';
-import { G, Pass, rt } from './core.js';
+import { G, Pass, rt, breath } from './core.js';
 import { LUTFN, CLOUDFN } from './sky.js';
 import { Mirror } from './mirror.js';
 
@@ -198,6 +198,21 @@ export class Pipeline {
       const c = i === 0 && this.focus ? t.copy(this.focus).addScaledVector(f, 4) : t.copy(cam.position).addScaledVector(f, s.R * 0.78); m.lookAt(sd, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP); im.copy(m).invert(); c.applyMatrix4(im); const tx = (s.R * 2) / s.mapSize.x; c.x = Math.round(c.x / tx) * tx; c.y = Math.round(c.y / tx) * tx; c.applyMatrix4(m);
       l.target.position.copy(c); l.position.copy(c).addScaledVector(sd, 700); l.target.updateMatrixWorld(); l.updateMatrixWorld();
     });
+  }
+  // The fullscreen passes in use at this quality level, and where each one draws to
+  passes() { const q = this.q, t = this.res; return [[q.ao, this.pAO, t], [q.ao, this.pBlur, t], [q.ssr, this.pSSR, t], [q.vol, this.pVol, t], [1, this.pRes, t], [q.taa, this.pTAA, t], [1, this.pLum, t], [1, this.pDown0, t], [1, this.pDown, t], [1, this.pUp, t], [q.rays, this.pRays, t], [q.mir, this.pMir, t], [1, this.pFinal, this.ldr], [this.ldr, this.pUpscale, null]].filter((a) => a[0] && a[1]).map((a) => a.slice(1)); }
+  // Compile everything the next picture needs in the background, so that the page stays alive meanwhile. A shader is made
+  // for the target it draws to, so that target has to be set while compiling.
+  async ahead(scene, cam) {
+    const r = this.r, W = []; r.setRenderTarget(this.sc); W.push(r.compileAsync(scene, cam)); for (const [p, t] of this.passes()) W.push(p.ahead(r, t));
+    r.setRenderTarget(null); await Promise.all(W);
+  }
+  // Draw the first picture in small helpings: one material at a time in a layer of its own, with a pause after each
+  async helpings(scene, cam, step) {
+    const r = this.r, L = 9, by = new Map(), sets = [], suns = []; scene.traverseVisible((o) => { if (o.isLight) suns.push(o); else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) { const m = Array.isArray(o.material) ? o.material[0] : o.material; let a = by.get(m); if (!a || a.length > 60) { by.set(m, (a = [])); sets.push(a); } a.push(o); } });
+    const was = cam.layers.mask; for (const l of suns) l.layers.enable(L); cam.updateMatrixWorld();
+    for (let i = 0; i < sets.length; i++) { cam.layers.set(L); for (const o of sets[i]) o.layers.enable(L); this.shadows(cam); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.sc); r.render(scene, cam); r.setRenderTarget(null); for (const o of sets[i]) o.layers.disable(L); cam.layers.mask = was; step(((i + 1) / sets.length) * 0.8); await breath(); }
+    for (const l of suns) l.layers.disable(L); const P = this.passes(); for (let i = 0; i < P.length; i++) { P[i][0].render(r, P[i][1]); r.setRenderTarget(null); step(0.8 + (i / P.length) * 0.2); await breath(); }
   }
   render(scene, cam, dt) {
     const r = this.r, q = this.q, U = this.U; this.frame++; G.uFrame.value = this.frame; G.uCam.value.copy(cam.position);

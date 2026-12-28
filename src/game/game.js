@@ -1,6 +1,6 @@
 // Ties the world, cars, people, traffic, cameras, weather and scoring together.
 import * as THREE from 'three';
-import { installChunks, G } from '../gfx/core.js';
+import { installChunks, G, breath } from '../gfx/core.js';
 import { makeTextures } from '../gfx/textures.js';
 import { Sky } from '../gfx/sky.js';
 import { Pipeline, PRESETS, TOUCH, sizing, recommend } from '../gfx/pipeline.js';
@@ -30,18 +30,18 @@ export class Game {
 
   async init(progress) {
     const canvas = this.canvas, r = (this.r = new THREE.WebGLRenderer({ canvas, reversedDepthBuffer: true, powerPreference: 'high-performance', antialias: false, alpha: false, stencil: false })); installChunks(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.debug.checkShaderErrors = !!this.debug; r.autoClear = true; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = 1; this.emit('lost'); });
-    const scene = (this.scene = new THREE.Scene()); progress(0.02, 'Mixing asphalt'); const tex = (this.tex = makeTextures(r, (PRESETS[this.prof.set.quality] || PRESETS.medium).tex)); G.tNoise.value = tex.noise; G.tDetail.value = tex.detail; this.sky = new Sky(r); this.pipe = new Pipeline(r, this.sky); this.factory = new CarFactory(Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)));
+    const scene = (this.scene = new THREE.Scene()); progress(0.02, 'Mixing asphalt'); await breath(); const tex = (this.tex = makeTextures(r, (PRESETS[this.prof.set.quality] || PRESETS.medium).tex)); G.tNoise.value = tex.noise; G.tDetail.value = tex.detail; await breath(); this.sky = new Sky(r); this.pipe = new Pipeline(r, this.sky); this.factory = new CarFactory(Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)));
     this.world = new World(r, scene); await this.world.load(tex, (f) => progress(0.04 + f * 0.5, f < 0.3 ? 'Raising the island' : f < 0.6 ? 'Laying roads' : 'Building Kian'));
-    this.fx = new Particles(scene); this.jets = new Jets(scene); this.skids = new Skids(scene); this.rain = new Rain(scene); this.flurry = new Flurry(scene); this.traffic = new Traffic(this.world, scene); this.traffic.onHonk = (c) => this.snd.farHorn(Math.hypot(c.x - this.cam.position.x, c.z - this.cam.position.z)); this.avatar = new Avatar(); scene.add(this.avatar.group); this.crowd = new Crowd(this.world, scene, 0);
-    this.setQuality(this.prof.set.quality); this.resize(); this.calm = 5000; const s = this.start(); this.me = { x: s[0], z: s[1], y: this.world.ground(s[0], s[1]).y, vy: 0, yaw: s[2], sp: 0, vx: 0, vz: 0, air: 0 }; this.yaw = s[2]; this.pitch = 0.1; this.env(0, true); this.footCam(1, true); progress(0.56, 'Waking up traffic'); const tl = this.traffic.load(this.factory, true);
-    await this.settle((f) => progress(0.56 + f * 0.34, 'Loading downtown')); await tl; progress(0.93, 'Warming up the lights'); await this.warm(); progress(1, 'Ready'); this.home = new Attract(this); this.trial = new Race(this); this.ready = true;
+    await breath(); this.fx = new Particles(scene); this.jets = new Jets(scene); this.skids = new Skids(scene); this.rain = new Rain(scene); this.flurry = new Flurry(scene); this.traffic = new Traffic(this.world, scene); this.traffic.onHonk = (c) => this.snd.farHorn(Math.hypot(c.x - this.cam.position.x, c.z - this.cam.position.z)); this.avatar = new Avatar(); scene.add(this.avatar.group); this.crowd = new Crowd(this.world, scene, 0);
+    await breath(); this.setQuality(this.prof.set.quality); this.resize(); await breath(); this.calm = 5000; const s = this.start(); this.me = { x: s[0], z: s[1], y: this.world.ground(s[0], s[1]).y, vy: 0, yaw: s[2], sp: 0, vx: 0, vz: 0, air: 0 }; this.yaw = s[2]; this.pitch = 0.1; await breath(); this.env(0, true); await breath(); this.footCam(1, true); progress(0.56, 'Waking up traffic'); const tl = this.traffic.load(this.factory, true);
+    await this.settle((f) => progress(0.56 + f * 0.34, 'Loading downtown')); await tl; progress(0.93, 'Warming up the lights'); await breath(); await this.warm((f) => progress(0.93 + f * 0.06)); progress(1, 'Ready'); this.home = new Attract(this); this.trial = new Race(this); this.ready = true;
   }
   // Pavement beside the central avenue of Kian, next to the plaza at the middle of the map.
   start() {
     const w = this.world, g = w.grids[0], p = [0, 0]; for (let k = 0; k < 60; k++) for (const s of [1, -1]) { const v = s * (34 + k * 2); g.toWorld(g.uw[g.U.indexOf(0)] + 2.6, v, p); const [x, z] = p; if (w.ground(x, z, 1e4).type !== 'walk') continue; let ok = true; w.solids(x, z, 3, (q, cx, cz, hx) => { if (Math.hypot(cx - x, cz - z) < Math.abs(hx) + 1.4) ok = false; }); if (ok) return [x, z, -Math.PI / 2]; } const n = this.traffic.g.nodes[0]; return [n.x, n.z, 0];
   }
   async settle(progress) { let m = 0; const t0 = performance.now(); for (;;) { const p = this.cam.position, n = this.world.stream(p.x, p.z, 10, 0.55), v = this.world.veg.update(this.cam, 8), w = this.world.wait.size + this.world.venues.update(p.x, p.z); m = Math.max(m, n + w); if (progress) progress(m ? 1 - (n + w) / m : 0); if ((!n && !v && !w) || performance.now() - t0 > 45000) break; await new Promise((q) => setTimeout(q, 12)); } }
-  async warm() { this.fx.emit(this.me.x, this.me.y + 1, this.me.z, 0, 0, 0, 0, 0.01); this.rain.mesh.visible = true; this.tick(0.016); try { await this.r.compileAsync(this.scene, this.cam); } catch { /* compiled on first use instead */ } this.draw(0.016); await new Promise((q) => setTimeout(q, 20)); }
+  async warm(step) { this.fx.emit(this.me.x, this.me.y + 1, this.me.z, 0, 0, 0, 0, 0.01); this.rain.mesh.visible = true; this.tick(0.016); try { await this.pipe.ahead(this.scene, this.cam); } catch { /* compiled on first use instead */ } await this.pipe.helpings(this.scene, this.cam, step); this.draw(0.016); await new Promise((q) => setTimeout(q, 20)); }
 
   // ---------------------------------------------------------------- quality
   // The player's chosen level. With 'Keep driving smooth' on, a slow device draws the 3D picture up to a fifth smaller in each direction before anything else gives.

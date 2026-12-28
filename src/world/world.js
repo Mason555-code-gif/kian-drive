@@ -1,6 +1,6 @@
 // Owns the generated world on the main thread: streaming, LOD, lamps, and ground/collision queries.
 import * as THREE from 'three';
-import { G, geom, Pass, rt } from '../gfx/core.js';
+import { G, geom, Pass, rt, breath } from '../gfx/core.js';
 import { Grid, CURB } from './grid.js';
 import { HALF, CELL, N, WORLD, PROP, KIND, LAKE, CLS, AIRFIELD, CIRCUIT } from './plan.js';
 import { Terrain } from './terrain.js';
@@ -40,16 +40,17 @@ export class World {
   rest(on) { this.root.visible = !on; if (on) { for (const it of this.items) { it.m.forEach((m) => { if (m) { this.root.remove(m); m.geometry.dispose(); } }); it.m = []; it.st = it.st.map((s) => (s === 1 ? 1 : 0)); } for (const k of ['tHeight', 'tBio', 'tLand']) if (G[k].value) G[k].value.dispose(); } else this.tick = 5; }
   async load(tex, progress) {
     const P = await this.begin({ t: 'plan' }, progress); this.tex = tex; this.adopt(P); this.gmat = groundMaterial(); this.bmat = buildingMaterial(shopSigns(this.r)); this.pmat = propMaterial();
+    await breath();
     // Ocean follows the camera; the lake is a separate disc
     this.wmat = waterMaterial(tex.water); const og = new THREE.CircleGeometry(1, 96); og.rotateX(-Math.PI / 2); this.ocean = new THREE.Mesh(og, this.wmat); this.ocean.scale.setScalar(15000); this.ocean.frustumCulled = false; this.ocean.renderOrder = 2; this.ocean.userData.level = 0; this.waters = [this.ocean]; this.root.add(this.ocean);
     const lm = waterMaterial(tex.water), oc = lm.onBeforeCompile; lm.onBeforeCompile = (s) => { oc(s); s.uniforms.uLevel = { value: LAKE.y }; }; const lg = new THREE.CircleGeometry(1, 64); lg.rotateX(-Math.PI / 2); this.lake = new THREE.Mesh(lg, lm); this.lake.position.set(LAKE.x, LAKE.y, LAKE.z); this.lake.scale.set(LAKE.rx * 1.25, 1, LAKE.rz * 1.25); this.lake.userData.level = LAKE.y; this.lake.renderOrder = 2; this.waters.push(this.lake); this.root.add(this.lake);
     this.grids.forEach((g) => g.sites.forEach((s) => s.water.forEach((w) => { const q = lakeShape(g, w), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(q.p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((q.p.length / 3) * 2), 2)); b.setIndex(q.i); const m = waterMaterial(tex.water), oc = m.onBeforeCompile; m.onBeforeCompile = (e) => { oc(e); e.uniforms.uLevel = { value: w.y }; }; const e = new THREE.Mesh(b, m); e.position.y = w.y; e.userData.level = w.y; e.renderOrder = 2; this.waters.push(e); this.root.add(e); })));
-    this.makeItems(); this.makeRoadIndex(); this.makeBuildingIndex();
+    await breath(); this.makeItems(); this.makeRoadIndex(); this.makeBuildingIndex(); await breath();
     this.pools = makePools(P.props); for (const k in this.pools) this.root.add(this.pools[k].mesh);
     const fixed = []; for (const [t, sp] of [[PROP.TREE, 0], [PROP.PALM, 3]]) { const a = P.props[t]; if (a) for (let i = 0; i < a.length; i += 6) fixed.push([a[i], a[i + 1] - 0.05, a[i + 2], a[i + 4], sp === 3 ? 3 : a[i + 5] === 1 ? 1 : 0, (a[i + 3] / 6.3) % 1]); }
-    this.veg = new Vegetation(this.r, this, fixed); this.root.add(this.veg.group); this.grass = new Grass(this); this.root.add(this.grass.group);
+    await breath(); this.veg = new Vegetation(this.r, this, fixed); await breath(); this.root.add(this.veg.group); this.grass = new Grass(this); this.root.add(this.grass.group);
     this.sights = sights(P.lands, this.grids[0]); this.quarters = this.grids[0].sites.map((s) => { this.grids[0].toWorld((s.u0 + s.u1) / 2, (s.v0 + s.v1) / 2, this.o); return [s.name, this.o[0], this.o[1]]; }); this.cityNames = new Set(this.quarters.map((q) => q[0]));
-    this.venues = new Venues(this, P.lands.filter((l) => VN[l.t]), this.r, this.root, this.pmat); this.cols = []; for (const l of P.lands) { if (VN[l.t]) continue; const m = landmark(l, this.root, this.pmat); if (m.anim) this.anims.push(m.anim); for (const c of m.col) this.cols.push({ m, c, x: l.x, z: l.z, cs: Math.cos(-(l.yaw || 0)), sn: Math.sin(-(l.yaw || 0)) }); }
+    await breath(); this.venues = new Venues(this, P.lands.filter((l) => VN[l.t]), this.r, this.root, this.pmat); this.cols = []; let k = 0; for (const l of P.lands) { if (VN[l.t]) continue; if (k++ % 5 === 0) await breath(); const m = landmark(l, this.root, this.pmat); if (m.anim) this.anims.push(m.anim); for (const c of m.col) this.cols.push({ m, c, x: l.x, z: l.z, cs: Math.cos(-(l.yaw || 0)), sn: Math.sin(-(l.yaw || 0)) }); }
     const tp = P.props[PROP.TURBINE]; if (tp) { const [a, b] = turbine(this.pmat); for (let i = 0; i < tp.length; i += 6) { const g = new THREE.Group(), m = a.clone(), r = b.clone(); m.castShadow = true; g.position.set(tp[i], tp[i + 1], tp[i + 2]); g.rotation.y = tp[i + 3]; r.position.set(0, 67, 3.4); g.add(m, r); this.root.add(g); const ph = tp[i + 5]; this.anims.push((t) => { r.rotation.z = ph + t * 0.9; }); this.cols.push({ c: [0, 0, 2.2], x: tp[i], z: tp[i + 2], cs: 1, sn: 0 }); } }
     this.lampInit();
   }

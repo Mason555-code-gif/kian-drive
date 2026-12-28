@@ -15,6 +15,7 @@ import { Home } from './ui/home.js';
 import { AccountWindow } from './ui/account.js';
 import { askQuality } from './ui/quality.js';
 import { RaceWindow, RaceLoad, RaceHud, RacePause, RaceResult } from './ui/race.js';
+import { load } from './ui/load.js';
 import { h } from './ui/dom.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), prof = new Profile(), snd = new Sound(), game = new Game(canvas, prof, snd), Q = new URLSearchParams(location.search), music = new Music(snd, () => prof.set), acct = new Account(prof); snd.vol = prof.set.vol; snd.setMix(prof.set.engine, prof.set.fx); game.debug = Q.has('debug'); if (PRESETS[Q.get('q')]) prof.tryQuality(Q.get('q'));
@@ -22,8 +23,7 @@ const $ = (id) => document.getElementById(id), canvas = $('view'), prof = new Pr
 let hud, wins, home, rhud, rload, late = null, radio, pad = null, open = null, where = 'boot', moving = false, last = 0; window.GAME = game; if (game.debug) Object.assign(game, { prof, music, acct });
 const playing = () => where === 'play' || where === 'race', tune = () => music.go(moving === 'race' ? 'off' : !playing() ? 'home' : open === 'cars' ? 'cars' : game.mode === 'drive' ? 'drive' : 'walk');
 
-const fail = (m) => { $('booterr').textContent = m; $('booterr').hidden = false; $('bootfine').hidden = true; $('bootmsg').textContent = 'Road closed'; };
-const progress = (f, m) => { $('bootkm').textContent = Math.max(0, Math.round(40 * (1 - f))); if (m) $('bootmsg').textContent = m; };
+const fail = (m) => load.fail(m), progress = (f, m) => load.set(f, m);
 
 const api = {
   where: () => where, knob: () => radio.knob.draw(),
@@ -92,15 +92,14 @@ function events() {
   // distance pay: 1 $RS per 10 m, more when moving quickly
   let dist = 0, paid = 0; game.on('meter', (dt, sp) => { const d = sp * dt; dist += d; paid += (d / 10) * (sp > 55 ? 3 : sp > 33 ? 2 : 1); prof.d.dist += d; const c = prof.car(game.entry.uid); if (c) c.km = (c.km || 0) + d / 1000; if (paid >= 25) { const n = Math.floor(paid); paid -= n; hud.reward(n); } });
 }
-let nav = 0, mini; function loop(t) { requestAnimationFrame(loop); if (!last) { last = t; return; } const ms = t - last; last = t; if (document.hidden) return; try { game.frame(ms); } catch (e) { console.error(e); if (++loop.bad > 30) { fail('The game stopped because of an error. Reload the page to continue.'); $('boot').classList.remove('out'); $('boot').hidden = false; game.ready = false; } return; } loop.bad = 0; if (home) { const q = Math.min(0.1, ms / 1000); if (where === 'home') home.draw(q); else if (!open) radio.draw(q); } if (playing() && !open) { hud.frame(ms / 1000); nav += ms; if (where === 'race') { rhud.draw(); } else if (nav > 66) { nav = 0; mini.draw(); if ((loop.n = (loop.n || 0) + 1) % 8 === 0) game.navTick(); } } } loop.bad = 0;
+let nav = 0, mini; function loop(t) { requestAnimationFrame(loop); if (!last) { last = t; return; } const ms = t - last; last = t; if (document.hidden) return; try { game.frame(ms); } catch (e) { console.error(e); if (++loop.bad > 30) { fail('The game stopped because of an error. Reload the page to continue.'); game.ready = false; } return; } loop.bad = 0; if (home) { const q = Math.min(0.1, ms / 1000); if (where === 'home') home.draw(q); else if (!open) radio.draw(q); } if (playing() && !open) { hud.frame(ms / 1000); nav += ms; if (where === 'race') { rhud.draw(); } else if (nav > 66) { nav = 0; mini.draw(); if ((loop.n = (loop.n || 0) + 1) % 8 === 0) game.navTick(); } } } loop.bad = 0;
 
 async function boot() {
-  if (TOUCH) $('bootfine').textContent = 'Turn your phone sideways for a wider view';
   const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) { fail('This browser cannot run WebGL 2, which the game needs. Turn on hardware acceleration or try a current version of Chrome, Edge, Firefox or Safari.'); return; } const best = recommend(gl), lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); acct.start();
-  if (!prof.set.quality) { $('boot').classList.add('ask'); prof.set.quality = await askQuality($('boot'), best); prof.save(true); $('boot').classList.remove('ask'); } music.go('home'); music.unlock();
+  if (!prof.set.quality) { $('boot').classList.add('ask'); prof.set.quality = await askQuality($('boot'), best); prof.save(true); $('boot').classList.remove('ask'); } load.play(music); music.go('home'); music.unlock();
   try { await game.init(progress); } catch (e) { console.error(e); fail(`The world could not be built: ${e.message}`); return; }
   const sat = new Satellite(game); mini = new MiniMap(game, sat, api); hud = new Hud(game, mini, api, action); radio = new Radio(music, prof.set, () => prof.save()); hud.el.append(radio.el); hud.el.classList.add('off'); wins = { cars: new CarsWindow(game, api), menu: new Menu(game, api, hud.perf, acct, music), account: new AccountWindow(acct, prof, api) }; wins.map = new BigMap(game, sat, mini, api); rhud = new RaceHud(game); hud.el.append(rhud.el); rload = new RaceLoad(); wins.race = new RaceWindow({ prof, api, snd, start: startRace }); wins.rpause = new RacePause(api); wins.rresult = new RaceResult(api); home = new Home({ prof, music, acct, api, play: () => play() });
-  $('ui').append(hud.el, home.el, wins.cars.el, wins.map.el, wins.menu.el, wins.account.el, wins.race.el, wins.rpause.el, wins.rresult.el, rload.el); events(); bindInput(); game.on('lost', () => { fail('The graphics driver reset. Reload the page to carry on; your garage is saved.'); $('boot').hidden = false; $('boot').classList.remove('out'); }); prof.on(() => hud.wallet()); acct.on((w) => { if (w === 'switch') swapPlayer(); else if (w === 'merged') mergedIn(); else if (w === 'login') { const n = acct.user.name; if (open === 'account') api.close(); api.toast(`Logged in as ${n}`); } else if (w === 'logout') api.toast(acct.msg || 'Logged out'); });
-  if (TOUCH) $('ui').classList.add('touch'); $('bootmsg').textContent = 'You have arrived'; await game.home.start(); requestAnimationFrame(loop); where = 'home'; $('ui').hidden = false; tune(); home.show(); music.ready(); $('boot').classList.add('out'); setTimeout(() => ($('boot').hidden = true), 700);
+  $('ui').append(hud.el, home.el, wins.cars.el, wins.map.el, wins.menu.el, wins.account.el, wins.race.el, wins.rpause.el, wins.rresult.el, rload.el); events(); bindInput(); game.on('lost', () => { fail('The graphics driver reset. Reload the page to carry on; your garage is saved.'); }); prof.on(() => hud.wallet()); acct.on((w) => { if (w === 'switch') swapPlayer(); else if (w === 'merged') mergedIn(); else if (w === 'login') { const n = acct.user.name; if (open === 'account') api.close(); api.toast(`Logged in as ${n}`); } else if (w === 'logout') api.toast(acct.msg || 'Logged out'); });
+  if (TOUCH) $('ui').classList.add('touch'); load.set(1, 'Ready'); await load.start(); await game.home.start(); requestAnimationFrame(loop); where = 'home'; $('ui').hidden = false; tune(); home.show(); music.ready(); load.leave(home.title);
 }
 boot();

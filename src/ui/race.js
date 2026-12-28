@@ -29,8 +29,11 @@ export class RaceWindow {
 // ------------------------------------------------------------------ loading screen between menu and road
 export class RaceLoad {
   constructor() { this.el = h('div', { id: 'rload', hidden: true, role: 'status' }); }
-  show(t) { const M = MAPS[t.map]; clearTimeout(this.tm); this.bar = h('i'); this.msg = h('span', {}, 'Leaving the city'); clear(this.el).append(h('div.rbg.in', { style: { backgroundImage: `url("${pic(t.map)}")` } }), h('div.rl', {}, h('span.rl1', {}, `${M.name}, ${M.when.toLowerCase()}`), h('b', {}, t.name), h('div.rl2', {}, outline(t), h('div', {}, h('div.rprog', {}, this.bar), this.msg)))); this.el.hidden = false; this.el.classList.remove('out'); }
-  set(f, m) { this.bar.style.transform = `scaleX(${f})`; if (m) this.msg.textContent = m; }
+  show(t) {
+    const M = MAPS[t.map], o = outline(t); this.line = o.children[1]; this.line.setAttribute('pathLength', '1'); clearTimeout(this.tm); this.bar = h('i'); this.msg = h('span', {}, 'Leaving the city'); this.pc = h('span', {}, '0');
+    clear(this.el).append(h('div.shots', { 'aria-hidden': 'true' }, h('div.shot', {}, h('div', {}, h('img', { src: new URL(`../../assets/load/${t.map}.webp`, import.meta.url).href, alt: '' })))), h('div.rush', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6].map(() => h('i'))), h('div.bshade', { 'aria-hidden': 'true' }), h('div.rl1', {}, h('b', {}, t.name), h('span', {}, `${M.name}, ${M.when.toLowerCase()}`)), h('div.rl2', { 'aria-hidden': 'true' }, o), h('div.rl3', {}, h('p', {}, t.about), h('div', {}, h('b.num', {}, this.pc, h('i', {}, '%')), this.msg)), h('div.rprog', { 'aria-hidden': 'true' }, this.bar)); this.el.hidden = false; this.el.classList.remove('out');
+  }
+  set(f, m) { this.bar.style.transform = `scaleX(${f})`; this.line.style.strokeDashoffset = 1 - f; this.pc.textContent = Math.round(f * 100); if (m) this.msg.textContent = m; }
   hide() { this.el.classList.add('out'); this.tm = setTimeout(() => (this.el.hidden = true), 500); }
 }
 

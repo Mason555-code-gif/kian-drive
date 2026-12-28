@@ -141,6 +141,9 @@ export function geom(g) {
   b.setIndex(new THREE.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); return b;
 }
 
+// Let the browser draw and listen for a moment between two heavy steps
+export const breath = () => new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 60); });
+
 // ------------------------------------------------------------------ fullscreen passes
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(tri); quad.frustumCulled = false; const qs = new THREE.Scene(); qs.add(quad); qs.matrixWorldAutoUpdate = false;
@@ -150,5 +153,7 @@ export class Pass {
     this.u = uniforms;
   }
   render(r, target) { quad.material = this.m; r.setRenderTarget(target); r.render(qs, cam); }
+  // Compile in the background, for the kind of target it will draw to
+  ahead(r, target) { quad.material = this.m; r.setRenderTarget(target); return r.compileAsync(qs, cam); }
 }
 export const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o });
