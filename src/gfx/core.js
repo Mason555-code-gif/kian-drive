@@ -77,9 +77,9 @@ export function installChunks() {
   float csSoft( sampler2DShadow m, vec3 c, float bias, float W, float base ){
     float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 5.588238*mod(uFrame,64.), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, z = c.z+bias, t = sign(bias)/1399., s = 0.;
     float a = 1.-texture( m, vec3( c.xy + vogelDiskSample( 0, 3, phi )*.35/W, z+t*1.5 ) ), b = 1.-texture( m, vec3( c.xy + vogelDiskSample( 1, 3, phi )*.6/W, z+t*8. ) ), d = 1.-texture( m, vec3( c.xy + vogelDiskSample( 2, 3, phi )*1.1/W, z+t*32. ) );
-    float r = clamp( base + max( a*.05, max( b*.24, d*.75 ) ), base, .9 )/W;
-    for ( int i=0; i<8; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 8, phi ) * r, z ) );
-    return s*.125;
+    float r = clamp( base + max( a*.06, max( b*.32, d*1.15 ) ), base, 1.35 )/W;
+    for ( int i=0; i<10; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 10, phi ) * r, z ) );
+    return s*.1;
   }
   float sunShadow(){
     float d0 = fract( 52.98 * fract( dot( gl_FragCoord.xy + 3.7*mod(uFrame,32.), vec2( 0.06711, 0.00584 ) ) ) )*.05;

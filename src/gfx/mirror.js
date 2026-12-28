@@ -1,4 +1,4 @@
-// Planar reflection for still water: the scene drawn once more, seen from below the surface. Costs nothing unless some of that water is really on screen.
+// Planar reflection for still water, and for wet streets around the player: the scene drawn once more, seen from below the surface. Costs nothing unless some of that water is really on screen.
 import * as THREE from 'three';
 import { G, rt } from './core.js';
 const F = new THREE.Vector3(), UP = new THREE.Vector3(), N = new THREE.Vector3(), O = new THREE.Vector3(), C4 = new THREE.Vector4(), Q = new THREE.Vector4();
@@ -16,7 +16,7 @@ export class Mirror {
   pick(waters, cam) {
     const gl = this.gl; this.n++; let best = null, bd = 1e9; for (const m of waters) { if (!m.userData.seen) this.watch(m); const s = m.userData.seen; if (s.q && !s.open && gl.getQueryParameter(s.q, gl.QUERY_RESULT_AVAILABLE)) { if (gl.getQueryParameter(s.q, gl.QUERY_RESULT)) s.at = this.n; this.free.push(s.q); s.q = null; }
       const y = m.userData.level; if (this.n - s.at > 24 || cam.position.y < y + 0.15) continue; const b = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere), R = b.radius * Math.max(m.scale.x, m.scale.z), d = R > 9000 ? 500 + (cam.position.y - y) : Math.max(0, Math.hypot(b.center.x * m.scale.x + m.position.x - cam.position.x, b.center.z * m.scale.z + m.position.z - cam.position.z) - R); if (d < bd) { bd = d; best = m; } }
-    return best;
+    this.near = bd; return best;
   }
   render(scene, cam, y, hide, resolve) {
     const c = this.cam, r = this.r, p = cam.position; cam.getWorldDirection(F); UP.set(0, 1, 0).applyQuaternion(cam.quaternion); c.position.set(p.x, 2 * y - p.y, p.z); c.up.set(UP.x, -UP.y, UP.z); c.lookAt(p.x + F.x, 2 * y - p.y - F.y, p.z + F.z); c.near = cam.near; c.far = cam.far; c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix);

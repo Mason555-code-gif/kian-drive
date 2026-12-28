@@ -2,7 +2,8 @@
 export const BRAND_CARS = { porsche: ['gt3rs', 'taycan'], nissan: ['r34', 'r35'], mclaren: ['w1', 'mc750s', 'p1', 'senna'], tesla: ['roadster'], maxus: ['mifa9'], ferrari: ['sf90', 'f40'], lamborghini: ['revuelto', 'sto'], bugatti: ['chiron'], koenigsegg: ['jesko'], toyota: ['supra'], mazda: ['rx7'], honda: ['typer'], subaru: ['sti'], bmw: ['m4'], mercedes: ['g63'], audi: ['rs6'], volkswagen: ['gti'], ford: ['gt500'], chevrolet: ['c8'], dodge: ['hellcat'] };
 export const DEALER_CUT = 0.08; // price reduction for buying at the dealership itself
 export const dealerPrice = (id) => Math.round((STATS[id].price * (1 - DEALER_CUT)) / 100) * 100;
-// Published performance figures used by the simulation and the dealership.
+// Published performance figures used by the simulation and the dealership. Prices follow real ones in US dollars: the list price for cars still on sale,
+// recent sales for collector cars. The Roadster has no real price yet, so in this game it simply costs the most.
 // ps, nm, idle, redline, gears, drive, kg, top km/h, t 0-100 s, front weight share, engine character, price in $RS
 const D = {
   gt3rs: [525, 465, 850, 9000, 7, 'RWD', 1450, 296, 3.2, 0.4, { type: 'na', cyl: 6, bank: 'flat', eng: '4.0L flat-six' }, 241000, 860],
@@ -10,17 +11,17 @@ const D = {
   mifa9: [245, 350, 0, 16000, 1, 'FWD', 2500, 180, 9.2, 0.52, { type: 'ev', eng: 'Single motor, 90 kWh', avas: 1 }, 69000, 0],
   w1: [1275, 1340, 900, 9200, 8, 'RWD', 1399, 350, 2.7, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 2100000, 1000],
   mc750s: [750, 800, 900, 8500, 7, 'RWD', 1389, 332, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 331000, 380],
-  p1: [916, 980, 900, 8500, 7, 'RWD', 1450, 350, 2.8, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '3.8L twin-turbo V8 hybrid', hy: 1 }, 1350000, 600],
-  senna: [800, 800, 900, 8500, 7, 'RWD', 1309, 335, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 1000000, 800],
-  roadster: [1360, 1300, 0, 20000, 1, 'AWD', 1700, 370, 1.8, 0.46, { type: 'ev', eng: 'Tri-motor electric, 1 MW' }, 250000, 320],
-  f40: [478, 577, 1000, 7750, 5, 'RWD', 1254, 324, 4.1, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '2.9L twin-turbo V8' }, 2400000, 150],
+  p1: [916, 980, 900, 8500, 7, 'RWD', 1450, 350, 2.8, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '3.8L twin-turbo V8 hybrid', hy: 1 }, 1800000, 600],
+  senna: [800, 800, 900, 8500, 7, 'RWD', 1309, 335, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 1500000, 800],
+  roadster: [1360, 1300, 0, 20000, 1, 'AWD', 1700, 370, 1.8, 0.46, { type: 'ev', eng: 'Tri-motor electric, 1 MW' }, 5000000, 320],
+  f40: [478, 577, 1000, 7750, 5, 'RWD', 1254, 324, 4.1, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '2.9L twin-turbo V8' }, 3100000, 150],
   sf90: [1000, 900, 900, 8000, 8, 'AWD', 1670, 340, 2.5, 0.45, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 524000, 390],
   revuelto: [1015, 1000, 950, 9500, 8, 'AWD', 1872, 350, 2.5, 0.44, { type: 'na', cyl: 12, bank: 'v', eng: '6.5L V12 hybrid', hy: 1 }, 608000, 350],
   sto: [640, 565, 900, 8500, 7, 'RWD', 1439, 310, 3.0, 0.41, { type: 'na', cyl: 10, bank: 'v', eng: '5.2L V10' }, 334000, 450],
-  chiron: [1500, 1600, 800, 6900, 7, 'AWD', 1996, 420, 2.4, 0.43, { type: 'turbo', cyl: 16, bank: 'v', eng: '8.0L quad-turbo W16' }, 3000000, 300],
+  chiron: [1500, 1600, 800, 6900, 7, 'AWD', 1996, 420, 2.4, 0.43, { type: 'turbo', cyl: 16, bank: 'v', eng: '8.0L quad-turbo W16' }, 3300000, 300],
   jesko: [1600, 1500, 900, 8500, 9, 'RWD', 1420, 480, 2.5, 0.44, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '5.0L twin-turbo V8' }, 3400000, 800],
-  supra: [330, 451, 800, 7200, 6, 'RWD', 1570, 280, 4.9, 0.53, { type: 'turbo', cyl: 6, bank: 'inline', eng: '3.0L twin-turbo straight-six' }, 98000, 50],
-  rx7: [280, 314, 900, 8500, 5, 'RWD', 1270, 252, 5.0, 0.5, { type: 'turbo', cyl: 6, bank: 'rotary', eng: '1.3L twin-turbo rotary' }, 79000, 50],
+  supra: [330, 451, 800, 7200, 6, 'RWD', 1570, 280, 4.9, 0.53, { type: 'turbo', cyl: 6, bank: 'inline', eng: '3.0L twin-turbo straight-six' }, 110000, 50],
+  rx7: [280, 314, 900, 8500, 5, 'RWD', 1270, 252, 5.0, 0.5, { type: 'turbo', cyl: 6, bank: 'rotary', eng: '1.3L twin-turbo rotary' }, 95000, 50],
   r35: [600, 652, 850, 7100, 6, 'AWD', 1703, 315, 2.7, 0.54, { type: 'turbo', cyl: 6, bank: 'v', eng: '3.8L twin-turbo V6' }, 215000, 200],
   typer: [330, 420, 850, 7000, 6, 'FWD', 1430, 275, 5.4, 0.61, { type: 'turbo', cyl: 4, bank: 'inline', eng: '2.0L turbo four' }, 46000, 90],
   sti: [300, 412, 850, 7600, 6, 'AWD', 1495, 255, 5.0, 0.58, { type: 'turbo', cyl: 4, bank: 'boxer', eng: '2.5L turbo flat-four' }, 38000, 60],
@@ -30,8 +31,38 @@ const D = {
   taycan: [761, 1050, 0, 16000, 2, 'AWD', 2295, 260, 2.8, 0.49, { type: 'ev', eng: 'Dual motor, 93 kWh' }, 187000, 80],
   gti: [245, 370, 800, 6800, 7, 'FWD', 1463, 250, 6.2, 0.61, { type: 'turbo', cyl: 4, bank: 'inline', eng: '2.0L turbo four' }, 32000, 20],
   gt500: [770, 847, 750, 7500, 7, 'RWD', 1892, 290, 3.5, 0.56, { type: 'sc', cyl: 8, bank: 'cross', eng: '5.2L supercharged V8' }, 81000, 230],
-  c8: [679, 623, 800, 8600, 8, 'RWD', 1665, 312, 2.9, 0.4, { type: 'na', cyl: 8, bank: 'flatplane', eng: '5.5L flat-plane V8' }, 112000, 330],
+  c8: [679, 623, 800, 8600, 8, 'RWD', 1665, 312, 2.9, 0.4, { type: 'na', cyl: 8, bank: 'flatplane', eng: '5.5L flat-plane V8' }, 117000, 330],
   hellcat: [717, 881, 750, 6200, 8, 'RWD', 2018, 320, 3.7, 0.57, { type: 'sc', cyl: 8, bank: 'cross', eng: '6.2L supercharged V8' }, 76000, 40],
+};
+// One or two lines about each car, shown under it in the Cars window. Based on what the makers and the press say about them.
+export const ABOUT = {
+  gt3rs: 'Know-how from the 911 RSR race car, with number plates on it. 860 kg of downforce at 285 km/h.',
+  r34: 'The last Skyline to wear the GT-R badge, with an RB26 under the bonnet and drive to all four wheels.',
+  mifa9: 'Airline seats in the middle row, electric doors, and no engine noise to wake the back of the bus.',
+  w1: 'The real supercar. Heir to the F1 and the P1, with 1,275 PS going to the rear wheels alone.',
+  mc750s: 'At launch, the lightest and most powerful McLaren in series production: 1,389 kg and 750 PS.',
+  p1: 'The brief was to build the best driver’s car in the world, on road and track. They made 375.',
+  senna: 'A track car that happens to be road legal. 800 PS, 800 kg of downforce, and no time for comfort.',
+  roadster: 'Ten cold-gas thrusters, an idea borrowed from rockets. Use them to launch, or to leave the road altogether.',
+  f40: 'The last Ferrari signed off by Enzo himself. Twin turbos, bare carbon, no carpet.',
+  sf90: 'Ferrari’s first plug-in hybrid. A V8 and three electric motors add up to 1,000 PS.',
+  revuelto: 'The first V12 hybrid from Sant’Agata. Three electric motors fill the gaps on the way to 9,500 rpm.',
+  sto: 'From the racetrack to the road. Super Trofeo bodywork, a V10, and drive to the rear wheels only.',
+  chiron: 'Sixteen cylinders, four turbos, 1,500 PS. Civil enough to take to the opera.',
+  jesko: 'The megacar from Ängelholm. 1,600 PS on E85, and nine gears it can jump between in any order.',
+  supra: 'Home of the 2JZ: three litres, two turbos, and a reputation it earned at the drag strip.',
+  rx7: '1.3 litres, two rotors, two turbos. Keep it light, keep it low, keep it near the red line.',
+  r35: 'Each engine is built by hand by a single takumi, and their name goes on the front of it.',
+  typer: 'Set the front-wheel-drive lap record at Suzuka, then went to the Nürburgring and did it there too.',
+  sti: 'Flat-four rumble, a big wing and all-wheel drive. Made for bad roads in worse weather.',
+  m4: 'A straight-six from BMW M and drive to the rear. It will step out of line if you ask it to.',
+  g63: 'Drawn with a ruler in 1979 and still proudly square. Three locking diffs and 585 PS to move it.',
+  rs6: 'Room for the dog, the luggage and 600 PS. The family estate, as Audi Sport sees it.',
+  taycan: 'Porsche’s electric four-door. 761 PS the moment you ask, and again at the next set of lights.',
+  gti: 'The first GTI went on sale in 1976. The tartan seats have been there ever since.',
+  gt500: 'The most powerful street-legal Ford of its day. The supercharged V8 is called Predator, and sounds it.',
+  c8: 'The most powerful naturally aspirated V8 ever put into a production car, and it revs to 8,600.',
+  hellcat: '717 horsepower, and a supercharger whine you hear a street before the car.',
 };
 // Launch grip tuned so the simulation reproduces the published 0-100 time.
 const LG = {gt3rs: 1.12, r34: 1.05, mifa9: 1.44, w1: 1.46, mc750s: 1.38, p1: 1.35, senna: 1.28, roadster: 1.55, f40: 1.07, sf90: 1.09, revuelto: 1.16, sto: 1.21, chiron: 1.24, jesko: 1.61, supra: 1.32, rx7: 1.21, r35: 1.55, typer: 1.29, sti: 0.87, m4: 1.39, g63: 1.02, rs6: 1.01, taycan: 1.35, gti: 1.17, gt500: 1.63, c8: 1.44, hellcat: 1.57};
@@ -54,11 +85,13 @@ export const PARTS = {
 };
 // Nitrous by stage: k extra power, push extra shove (g), t seconds in a full tank, fill seconds to refill, top extra top speed.
 export const NOS = [null, { k: 0.35, push: 0.1, t: 2.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 3.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 5.5, fill: 14, top: 0.1 }];
+// The Roadster has no nitrous. Its cold-gas thrusters are always fitted: cold marks the gas, fly is how many seconds a full tank keeps the car in the air.
+export const HPCG = { cold: 1, k: 0, push: 1.15, t: 9, fill: 12, top: 0.12, fly: 60 };
 export const newMods = () => ({ nitro: 0, engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
 // Stats with upgrades applied.
 export function tuned(id, m) {
   const s = { ...STATS[id] }; if (!m) return s; const t = m.tune || {}, f = (k) => PARTS[k].fx[m[k] || 0] || 0, pw = (1 + f('engine')) * (1 + f('turbo')) * (1 + f('exhaust')) * (1 + f('ecu')) * (0.92 + 0.08 * (t.boost ?? 1));
-  s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.nos = NOS[m.nitro || 0] || null; s.base = STATS[id];
+  s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.nos = id === 'roadster' ? HPCG : NOS[m.nitro || 0] || null; s.base = STATS[id];
   s.topE = s.top * Math.cbrt(pw); return s;
 }
 // 0..100 bars and an overall performance index.

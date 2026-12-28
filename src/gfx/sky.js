@@ -26,9 +26,12 @@ export const CLOUDFN = /* glsl */`
 uniform vec4 uCloud; uniform vec3 uSunCol;
 float cden(vec2 p){ float c=texture(tNoise,p).b*.62+texture(tNoise,p*3.7+.3).b*.38; c=smoothstep(.62-uCloud.x*.32,.86-uCloud.x*.32,c); float e=texture(tNoise,p*11.+uCloud.yz*2.).r*.65+texture(tNoise,p*27.).r*.35; return clamp(c*1.25-(1.-c)*e*.55-e*.12,0.,1.); }
 vec4 clouds(vec3 d,vec3 cam,vec3 s,vec3 amb){
-  if(d.y<.015||uCloud.w<.01)return vec4(0.); float t=(900.-cam.y*.5)/d.y; vec2 xz=cam.xz+d.xz*t; vec2 p=xz*.00016+uCloud.yz; float dn=cden(p); if(dn<.004)return vec4(0.);
-  vec2 ls=s.xz/max(s.y,.18)*.012; float od=cden(p+ls)*.9+cden(p+ls*2.4)*.7+dn*.5; float T=exp(-od*2.1),pw=1.-exp(-dn*5.); float mu=dot(d,s); float ph=mix(.55,1.9,pow(max(mu,0.),9.))+pow(max(mu,0.),70.)*5.*(1.-dn);
-  vec3 c=uSunCol*(T*ph*pw*.36+.05)+amb*(.95-.4*dn); float a=clamp(1.-exp(-dn*3.6),0.,1.)*uCloud.w*smoothstep(.015,.11,d.y); return vec4(c,a); }
+  if(d.y<.015||uCloud.w<.01)return vec4(0.); float mu=dot(d,s);
+  // thin ice clouds far above, combed out by the wind; they glow around the sun
+  vec2 q=(cam.xz+d.xz*(5200./(d.y+.06)))*mat2(.86,.5,-.5,.86); float hz=texture(tNoise,q*vec2(.0000085,.000034)+uCloud.yz*.6).b*.55+texture(tNoise,q*vec2(.000031,.00013)+uCloud.yz).r*.3+texture(tNoise,q*vec2(.00008,.0005)).r*.15; float ha=smoothstep(.40,.78,hz)*.5*uCloud.w*smoothstep(.015,.2,d.y)*(.35+uCloud.x); vec3 hc=uSunCol*(.075+.16*pow(max(mu,0.),6.)+.5*pow(max(mu,0.),60.))+amb*.75;
+  float t=(900.-cam.y*.5)/d.y; vec2 xz=cam.xz+d.xz*t; vec2 p=xz*.00016+uCloud.yz; float dn=cden(p); if(dn<.004)return vec4(hc,ha);
+  vec2 ls=s.xz/max(s.y,.18)*.012; float od=cden(p+ls)*.9+cden(p+ls*2.4)*.7+dn*.5; float T=exp(-od*2.1),pw=1.-exp(-dn*5.); float ph=mix(.55,2.1,pow(max(mu,0.),9.))+pow(max(mu,0.),60.)*8.*(1.-dn)*(1.-dn);
+  vec3 c=uSunCol*(T*ph*pw*.36+.05)+amb*(.95-.4*dn); float a=clamp(1.-exp(-dn*3.6),0.,1.)*uCloud.w*smoothstep(.015,.11,d.y); float al=a+ha*(1.-a); return vec4((c*a+hc*ha*(1.-a))/max(al,1e-4),al); }
 `;
 
 export class Sky {

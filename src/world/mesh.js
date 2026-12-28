@@ -170,8 +170,8 @@ const chamfer = (w, d, c) => [[-w / 2 + c, -d / 2], [w / 2 - c, -d / 2], [w / 2,
 const ngon = (w, d, n) => { const p = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - Math.PI / 2; p.push([(Math.cos(a) * w) / 2, (Math.sin(a) * d) / 2]); } return p; };
 const inset = (p, t) => { let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length; let mx = 0, mz = 0; for (const q of p) { mx = Math.max(mx, Math.abs(q[0] - cx)); mz = Math.max(mz, Math.abs(q[1] - cz)); } return p.map((q) => [cx + (q[0] - cx) * (1 - t / mx), cz + (q[1] - cz) * (1 - t / mz)]); };
 
-export function building(g, R, o, lod) {
-  const b = new Bld(g, R, o), r = b.r, { w, d, h, style } = b, hi = lod === 0, G = 4.4;
+export function building(g, R, o, lod, C = Bld) {
+  const b = new C(g, R, o), r = b.r, { w, d, h, style } = b, hi = lod === 0, G = 4.4;
   const trim = (c) => c.map((q) => clamp(q * 0.82 + 12, 0, 255) | 0), shopCol = jit(pal.stone[style % 6], r);
   const roofStuff = (p, y, W, D, n) => { if (!hi) return; for (let i = 0; i < n; i++) { const bw = 1.6 + r() * 3.4, bd = 1.6 + r() * 3, bh = 1 + r() * 1.8; if (W < bw + 3 || D < bd + 3) continue; b.box((r() - 0.5) * (W - bw - 2), y, (r() - 0.5) * (D - bd - 2), bw, bh, bd, F.METAL, jit([176, 178, 178], r), { bw: 1.2, fh: 1.2, top: F.TRIM }); } };
   const shops = (p, col, W, D) => { b.wall(p, -1, 0, F.TRIM, 4, 1, trim(col)); b.wall(p, 0, G, F.SHOP, 5.2, G, col); if (hi) { b.box(0, G - 0.12, 0, W + 0.5, 0.3, D + 0.5, F.TRIM, trim(col), { bottom: true }); for (let x = -W / 2 + 3; x < W / 2 - 2; x += 5.2) { const z = D / 2; if (r() < 0.55) { const c = jit(pal.sign[(r() * 8) | 0], r).map((q) => (q * 0.62) | 0), a = 1.9; b.slope([[x - a, 3.25, z + 0.05], [x + a, 3.25, z + 0.05], [x + a, 2.6, z + 1.35], [x - a, 2.6, z + 1.35]], F.CLOTH, c, [[0, 0], [3, 0], [3, 1], [0, 1]]); b.slope([[x - a, 2.6, z + 1.35], [x + a, 2.6, z + 1.35], [x + a, 2.38, z + 1.36], [x - a, 2.38, z + 1.36]], F.CLOTH, c, [[0, 1], [3, 1], [3, 1.2], [0, 1.2]]); } } } };
@@ -254,4 +254,14 @@ export function building(g, R, o, lod) {
     case KIND.TANK: { const p = ngon(w, d, hi ? 24 : 12), col = style === 3 ? [186, 190, 194] : [[222, 222, 216], [196, 200, 200], [206, 190, 168]][style % 3]; b.wall(p, -1, h, F.METAL, 1, h, col, { smooth: true }); const q = inset(p, w * 0.22), q2 = inset(p, w * 0.42); for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length, y = style === 3 ? 1.5 : 0.7; b.slope([[p[i][0], h, p[i][1]], [p[j][0], h, p[j][1]], [q[j][0], h + y * 0.7, q[j][1]], [q[i][0], h + y * 0.7, q[i][1]]], F.TRIM, col, [[0, 0], [1, 0], [1, 1], [0, 1]]); b.slope([[q[i][0], h + y * 0.7, q[i][1]], [q[j][0], h + y * 0.7, q[j][1]], [q2[j][0], h + y, q2[j][1]], [q2[i][0], h + y, q2[i][1]]], F.TRIM, col, [[0, 0], [1, 0], [1, 1], [0, 1]]); } b.cap(q2, h + (style === 3 ? 1.5 : 0.7), F.TRIM, col); break; }
   }
 }
+// The same building, but only noting where its roofs are: flat caps and pitched planes, in the building's own frame with heights from its foot
+class RoofPlan extends Bld {
+  constructor(g, R, o) { super(g, R, o); this.S = g.S; }
+  wall() {} parapet() {}
+  box(x, y, z, w, h, d, f, col, o = {}) { if (o.top === F.ROOF) this.cap(rect(w, d, x, z), y + h); }
+  cap(p, y) { this.S.push({ p, a: 0, b: 0, c: y, lo: y, hi: y }); }
+  slope(q, f) { if (f === F.CLOTH) return; const u = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], v = [q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (Math.abs(n[1]) < 0.3 * Math.hypot(...n)) return; const a = -n[0] / n[1], b = -n[2] / n[1], Y = q.map((k) => k[1]); this.S.push({ p: q.map((k) => [k[0], k[2]]), a, b, c: q[0][1] - a * q[0][0] - b * q[0][2], lo: Math.min(...Y), hi: Math.max(...Y) }); }
+}
+export function roofsOf(R, i) { const S = []; building({ S, vert: () => 0, tri() {}, quad() {} }, R, i * 11, 0, RoofPlan); return S; }
+
 export function buildBuildings(R, list, lod) { const g = new Geo(16384, 32768); for (const i of list) building(g, R, i * 11, lod); return g.done(); }

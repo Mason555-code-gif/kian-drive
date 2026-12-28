@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const SHOTS = [
   ['tokyo', 'Nissan Skyline GT-R', 'Rainbow Run, Tokyo', touch ? 'Hold Nitro on the straights. The tank refills quicker while you drift.' : 'Hold Shift for nitrous. The tank refills quicker while you drift.'],
-  ['swiss', 'Porsche 911 GT3 RS', 'Swiss Alps', 'Tap the handbrake to start a drift, then hold it on the throttle.'],
+  ['swiss', 'Porsche 911 GT3 RS', 'Swiss Alps', 'Hold the handbrake and steer to drift. Let go and the tyres grip again.'],
   ['shanghai', 'Lamborghini Revuelto', 'Shanghai after dark', 'Long drifts, near misses and big air all pay $RS.'],
   ['sanfran', 'Ferrari SF90 Stradale', 'Golden Gate Bridge', 'In a time trial your best run drives with you as a ghost.'],
 ];

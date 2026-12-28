@@ -42,24 +42,30 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | C, B | Camera, look back |
 | R | Put the car back on the road |
 | H, L | Horn, headlights |
-| Z X V | Left, right, hazard lights |
+| V | Turn a tipped car back onto its wheels, or free one that is stuck in something |
+| Z X J | Left, right, hazard lights |
 | Q E | Shift down, up (manual) |
 | Shift | Nitrous in the car (fit it under Cars, Modify, Parts), run on foot |
+| E, Q | Fly up, down (Tesla Roadster only, not in races) |
 | N, P | Skip an hour, frame rate readout |
 
 ### Drifting
 
-Hold the handbrake and steer: the steering sets how far the tail comes out. Let go of the handbrake and keep steering with the gas on to carry the slide, then straighten the steering to finish. With Driving help set to Off the handbrake is unassisted and will spin the car.
+Hold the handbrake and steer: the steering sets how far the tail comes out. Let go of the handbrake and the tyres grip again within about half a second. With Driving help set to Off the handbrake is unassisted and will spin the car.
+
+### Flying
+
+The Tesla Roadster has cold-gas thrusters in place of nitrous: compressed nitrogen blown through ten nozzles. Shift boosts. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground.
 
 ### On a phone
 
-On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, radio, camera, reset and horn above. Tap the radar for the full map.
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, radio, camera, reset, horn and turn-over above. The Roadster adds Up and Down. Tap the radar for the full map.
 
 `?touch` in the address forces the phone layout on a computer.
 
 ## Graphics
 
-WebGL 2 through three.js, with procedural noise and relief on every surface, physically based roughness, a scattering atmosphere that also lights the scene, cascaded shadows that soften with distance, ambient occlusion, planar reflections in still water, screen-space reflections on wet roads, sunlight passing through leaves and snow, volumetric light around the sun and lamps, tyre smoke and snow powder, motion blur, temporal anti-aliasing, bloom and a colour grade for each map. Settings has a switch for each optional effect. This is not hardware ray tracing, which browsers do not offer. Each picture mode sets the resolution, shadow detail, view distance and which of these effects run. Settings shows the size being drawn and the frame rate.
+WebGL 2 through three.js, with procedural noise and relief on every surface, roughness that varies with wear (repairs, sealed cracks, oil, rain streaks), a scattering atmosphere with two layers of cloud that also lights the scene, cascaded shadows that soften with distance, ambient occlusion tinted by nearby colours, planar reflections in still water and on wet streets, screen-space reflections, sunlight passing through leaves and snow, volumetric light around the sun and lamps, tyre smoke, pollen, falling leaves and snow powder, motion blur that grows with speed, temporal anti-aliasing, bloom and a colour grade for each map. Settings has a switch for each optional effect. This is not hardware ray tracing, which browsers do not offer. Each picture mode sets the resolution, shadow detail, view distance and which of these effects run. Settings shows the size being drawn and the frame rate.
 
 ## Layout
 

@@ -24,7 +24,7 @@ function parts(c, k) {
 const BONES = { pelvis: [null, [0, HIP, 0]], chest: ['pelvis', [0, 1.06, 0]], head: ['chest', [0, 1.52, 0]], thighL: ['pelvis', [HX, HIP, 0]], thighR: ['pelvis', [-HX, HIP, 0]], shinL: ['thighL', [HX, KNEE, 0]], shinR: ['thighR', [-HX, KNEE, 0]], armL: ['chest', [SX, SHO, 0]], armR: ['chest', [-SX, SHO, 0]], foreL: ['armL', [SX, ELB, 0]], foreR: ['armR', [-SX, ELB, 0]] };
 
 export class Avatar {
-  constructor(col) { const c = { top: [0.03, 0.032, 0.038], leg: [0.03, 0.032, 0.038], shoe: [0.012, 0.012, 0.014], trim: [0.62, 0.05, 0.03], helmet: [0.72, 0.73, 0.74], skin: [0.4, 0.24, 0.16], hair: [0.02, 0.015, 0.01], ...col }, P = parts(c, 'driver'), m = propMaterial({ gid: 0.33 }); this.group = new THREE.Group(); this.b = {}; for (const n in BONES) { const [p, at] = BONES[n], o = new THREE.Group(), par = p ? BONES[p][1] : [0, 0, 0]; o.position.set(at[0] - par[0], at[1] - par[1], at[2] - par[2]); o.rest = o.position.clone(); const g = P[n].geo(); g.translate(-at[0], -at[1], -at[2]); const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; o.add(k); (p ? this.b[p] : this.group).add(o); this.b[n] = o; } this.t = 0; this.w = 0; }
+  constructor(col) { const c = { top: [0.03, 0.032, 0.038], leg: [0.03, 0.032, 0.038], shoe: [0.012, 0.012, 0.014], trim: [0.62, 0.05, 0.03], helmet: [0.72, 0.73, 0.74], skin: [0.4, 0.24, 0.16], hair: [0.02, 0.015, 0.01], ...col }, P = parts(c, 'driver'), m = propMaterial({ gid: 0.33 }); this.group = new THREE.Group(); this.b = {}; for (const n in BONES) { const [p, at] = BONES[n], o = new THREE.Group(), par = p ? BONES[p][1] : [0, 0, 0]; o.position.set(at[0] - par[0], at[1] - par[1], at[2] - par[2]); o.rest = o.position.clone(); const g = P[n].geo(); g.translate(-at[0], -at[1], -at[2]); const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; o.add(k); (p ? this.b[p] : this.group).add(o); this.b[n] = o; } this.b.head.scale.setScalar(0.93); this.t = 0; this.w = 0; }
   set(n, x, y = 0, z = 0, k = 1) { const r = this.b[n].rotation; r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; }
   walk(speed, dt, air) {
     const k = 1 - Math.exp(-dt * 14), run = clamp((speed - 2.2) / 3.5, 0, 1), a = clamp(speed / 1.4, 0, 1); this.t += dt * lerp(5.6, 10.4, run) * (speed > 0.2 ? clamp(speed / lerp(1.5, 5.4, run), 0.6, 1.4) : 0); this.idle = (this.idle || 0) + dt; const s = Math.sin(this.t), c = Math.cos(this.t), th = lerp(0.42, 0.85, run) * a; this.b.pelvis.position.y = HIP - 0.012 * a - Math.abs(c) * 0.035 * a * lerp(1, 1.7, run) + 0.02 * a; this.b.pelvis.position.z = 0;
@@ -32,11 +32,22 @@ export class Avatar {
     this.set('thighL', -s * th - run * 0.2 * a, 0, 0, k); this.set('thighR', s * th - run * 0.2 * a, 0, 0, k); this.set('shinL', Math.max(0, Math.sin(this.t + 1.9)) * lerp(0.75, 1.6, run) * a + 0.03, 0, 0, k); this.set('shinR', Math.max(0, Math.sin(this.t + 1.9 + Math.PI)) * lerp(0.75, 1.6, run) * a + 0.03, 0, 0, k); const br = Math.sin(this.idle * 1.7) * 0.015 * (1 - a);
     this.set('armL', s * th * 0.85, 0, 0.1 + br, k); this.set('armR', -s * th * 0.85, 0, -0.1 - br, k); this.set('foreL', -lerp(0.25, 1.5, run) * a - 0.12, 0, 0, k); this.set('foreR', -lerp(0.25, 1.5, run) * a - 0.12, 0, 0, k); this.set('chest', 0.03 + run * 0.16 * a + br, s * 0.12 * a, 0, k); this.set('pelvis', 0, -s * 0.1 * a, 0, k); this.set('head', -run * 0.1, 0, 0, k);
   }
+  // Keep both hands on the steering wheel. this.wheel = {at: hub, tilt, r} in the car's frame; the elbows hang down and outwards.
+  grip(steer) {
+    const W = this.wheel; if (!W) return; const g = this.group, V = this._g || (this._g = { S: new THREE.Vector3(), T: new THREE.Vector3(), E: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Vector3(), up: new THREE.Vector3(0, -1, 0), M: new THREE.Matrix4(), Q: new THREE.Quaternion(), Q2: new THREE.Quaternion() }), { S, T, E, d, q, up, M, Q, Q2 } = V, p = this.b.pelvis, c = this.b.chest, turn = -clamp(steer * 2.8, -1.1, 1.1), A = SHO - ELB, B = 0.295;
+    p.updateMatrix(); c.updateMatrix(); M.multiplyMatrices(p.matrix, c.matrix); Q.setFromRotationMatrix(M).invert();
+    for (const [L, s] of [['L', 1], ['R', -1]]) {
+      const a = turn + (s > 0 ? 0.12 : Math.PI - 0.12), x = Math.cos(a) * W.r, y = Math.sin(a) * W.r; T.set(W.at.x + x, W.at.y + y * Math.cos(W.tilt), W.at.z + y * Math.sin(W.tilt)).sub(g.position).divide(g.scale); S.copy(this.b['arm' + L].position).applyMatrix4(M);
+      d.subVectors(T, S); const l = clamp(d.length(), 0.12, A + B - 0.004); d.setLength(1); const f = (A * A - B * B + l * l) / (2 * l), h = Math.sqrt(Math.max(0, A * A - f * f)); q.set(s * 0.75, -1, -0.1); q.addScaledVector(d, -q.dot(d)).normalize(); E.copy(d).multiplyScalar(f).addScaledVector(q, h); T.copy(d).multiplyScalar(l).sub(E).normalize(); E.normalize();
+      const arm = this.b['arm' + L], fore = this.b['fore' + L]; arm.quaternion.setFromUnitVectors(up, E.applyQuaternion(Q)); Q2.copy(Q).premultiply(arm.quaternion.clone().invert()); fore.quaternion.setFromUnitVectors(up, T.applyQuaternion(Q2));
+    }
+  }
   // Seated pose; the group origin becomes the seat point under the hips. rec leans the back further, and seat is how high the hips sit above the car's floor:
   // the lower the seat, the higher the knees, so the feet always end on the floor and never under it.
   sit(steer = 0, rec = this.rec || 0, seat = this.seat || 0.5) {
     this.rec = rec; this.seat = seat; const P = -0.42 - rec * 0.6, C = 0.22 - rec * 0.3, B = lerp(1.24, 0.66, clamp((seat - 0.1) / 0.42, 0, 1)), A = Math.acos(clamp((seat - 0.02 - 0.5 * Math.cos(B) - 0.09 * Math.sin(B)) / 0.44, -0.72, 0.8));
-    this.b.pelvis.position.y = 0.12; this.set('pelvis', P); this.set('chest', C); this.set('head', 0.22 + rec * 0.8, steer * -0.5); for (const [L, s] of [['L', 1], ['R', -1]]) { this.set('thigh' + L, -A - P, 0, s * 0.06); this.set('shin' + L, A - B); this.set('arm' + L, -0.98 - rec * 0.9 - s * steer * 0.35, 0, s * 0.08); this.set('fore' + L, -0.62 + rec * 0.3 - s * steer * 0.25, -s * 0.25, 0); }
+    this.b.pelvis.position.y = 0.12; this.set('pelvis', P); this.set('chest', C); this.set('head', 0.22 + rec * 0.8, steer * 0.5); for (const [L, s] of [['L', 1], ['R', -1]]) { this.set('thigh' + L, -A - P, 0, s * 0.06); this.set('shin' + L, A - B); this.set('arm' + L, -0.98 - rec * 0.9 - s * steer * 0.35, 0, s * 0.08); this.set('fore' + L, -0.62 + rec * 0.3 - s * steer * 0.25, -s * 0.25, 0); }
+    this.grip(steer);
   }
 }
 
