@@ -1,4 +1,4 @@
-// Main menu: title, Play, Garage, Settings and Account over a live view of the city, with the menu track's visualiser in the corner.
+// Main menu: title, Freeroam, Racing, Garage, Settings and Account over a live view of the city, with the menu track's visualiser in the corner.
 import { h, svg, clear } from './dom.js';
 import { CARS } from '../cars/specs.js';
 import { MenuTrack } from './player.js';
@@ -9,7 +9,7 @@ const I = { flag: ['M5 21.500V3.200', 'M5 4c4.500-2.200 8.500 2.200 14 0v9.500c-
 
 export class Home {
   constructor({ prof, music, acct, api, play }) {
-    this.p = prof; this.a = acct; this.track = new MenuTrack(music, prof.set, () => prof.save()); this.sub = h('span'); this.go = h('button', { id: 'go', className: 'play', onclick: play }, h('span.pl', {}, h('b', {}, 'Play'), this.sub), svg('0 0 40 40', 'M12 6.500v27l22-13.500z')); this.n = h('small'); this.acc = h('button.acc', { onclick: () => api.open('account', acct.user ? 'in' : 'login') });
+    this.p = prof; this.a = acct; this.track = new MenuTrack(music, prof.set, () => prof.save()); this.sub = h('span'); this.go = h('button', { id: 'go', className: 'play', onclick: play }, h('span.pl', {}, h('b', {}, 'Freeroam'), this.sub), svg('0 0 40 40', 'M12 6.500v27l22-13.500z')); this.n = h('small'); this.acc = h('button.acc', { onclick: () => api.open('account', acct.user ? 'in' : 'login') });
     this.el = h('div', { id: 'home', hidden: true }, h('div.shade', { 'aria-hidden': 'true' }), h('main', {}, h('h1', {}, h('span', {}, 'Kian'), ' ', h('span', {}, 'Drive')), h('div.gosign', {}, this.go, h('div.lane', { 'aria-hidden': 'true' })), h('nav', { 'aria-label': 'Main menu' }, h('button.mb.wide', { id: 'hrace', onclick: () => api.open('race') }, line(I.flag), h('span', {}, 'Racing'), h('small', {}, 'Time trials')), h('button.mb', { id: 'hgarage', onclick: () => api.open('cars', 'garage') }, line(I.garage), h('span', {}, 'Garage'), this.n), h('button.mb', { id: 'hsettings', onclick: () => api.open('menu') }, line(I.gear), h('span', {}, 'Settings')))), this.acc, this.track.el); acct.on(() => this.sync()); prof.on(() => { if (this.on) this.sync(); }); this.sync();
   }
   sync() {

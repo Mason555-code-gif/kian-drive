@@ -20,7 +20,7 @@ import { h } from './ui/dom.js';
 const $ = (id) => document.getElementById(id), canvas = $('view'), prof = new Profile(), snd = new Sound(), game = new Game(canvas, prof, snd), Q = new URLSearchParams(location.search), music = new Music(snd, () => prof.set), acct = new Account(prof); snd.vol = prof.set.vol; snd.setMix(prof.set.engine, prof.set.fx); game.debug = Q.has('debug'); if (PRESETS[Q.get('q')]) prof.tryQuality(Q.get('q'));
 // where the player is: 'boot' while loading, 'home' on the main menu, 'play' in the city, 'race' on a racing map
 let hud, wins, home, rhud, rload, late = null, radio, pad = null, open = null, where = 'boot', moving = false, last = 0; window.GAME = game; if (game.debug) Object.assign(game, { prof, music, acct });
-const playing = () => where === 'play' || where === 'race', tune = () => music.go(moving === 'race' ? 'off' : open === 'cars' ? 'cars' : !playing() ? 'home' : game.mode === 'drive' ? 'drive' : 'walk');
+const playing = () => where === 'play' || where === 'race', tune = () => music.go(moving === 'race' ? 'off' : !playing() ? 'home' : open === 'cars' ? 'cars' : game.mode === 'drive' ? 'drive' : 'walk');
 
 const fail = (m) => { $('booterr').textContent = m; $('booterr').hidden = false; $('bootfine').hidden = true; $('bootmsg').textContent = 'Road closed'; };
 const progress = (f, m) => { $('bootkm').textContent = Math.max(0, Math.round(40 * (1 - f))); if (m) $('bootmsg').textContent = m; };
