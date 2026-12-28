@@ -78,7 +78,7 @@ function makeGrids() {
   const major = (A, x, k) => { const z = A.indexOf(0); let b = z; A.forEach((a, i) => { if ((i - z) % k === 0 && Math.abs(a - x) < Math.abs(A[b] - x)) b = i; }); return b; };
   const zi = U.indexOf(0), zj = V.indexOf(0), pi = major(U, -1150, 3), pj = major(V, -900, 4), si = major(U, 1500, 3), sj = major(V, -1900, 4), qi = major(U, 2600, 3), qj = major(V, -250, 4), wi = major(U, -2700, 3), wj = major(V, 0, 4);
   mk({
-    id: 0, name: 'Kian', cx: 0, cz: 0, ang: 0.05, U, V, seed: 5, majors: true, warpAmp: 175, warpIn: 700, h0: 17, gu: 0.0009, gv: -0.0031, amp: 2.4,
+    id: 0, name: 'Kian', cx: 0, cz: 0, ang: 0, U, V, seed: 5, majors: true, warpAmp: 0, warpIn: 700, h0: 17, gu: 0.0009, gv: -0.0031, amp: 2.4,
     merge: [[pi, pj, pi + 2, pj + 3, 'park'], [si, sj, si + 1, sj + 1, 'stadium'], [zi, zj, zi, zj, 'plaza'], [qi, qj, qi + 2, qj + 1, 'park'], [wi, wj, wi + 1, wj + 1, 'park'], [major(U, -400, 3) + 1, major(V, 1700, 4), major(U, -400, 3) + 2, major(V, 1700, 4) + 1, 'park']],
     zone: (u, v, h, rad) => {
       const c = coreAt(u, v), d = Math.hypot(u, v * 1.12);
@@ -274,6 +274,8 @@ function buildCountry(H, grids) {
     // leave the highway at right angles on the correct side
     const nose = (e, tx, tz) => { if (e.dir === undefined) return null; const nx = Math.cos(e.dir), nz = -Math.sin(e.dir), s = (tx - e.x) * nx + (tz - e.z) * nz > 0 ? 1 : -1; return [e.x + nx * s * 70, e.z + nz * s * 70]; };
     const na = nose(a, ex, ez), nb = nose(b, sx, sz), p = na || [sx, sz], q = nb || [ex, ez];
+    // slip roads are one clean curve; country roads look for their own way over the hills
+    if (l.cls === RC_LINK && !l.bridge) { const d = Math.hypot(b.x - a.x, b.z - a.z) * 0.4, H0 = (e, f) => { const x = f[0] - e.x, z = f[1] - e.z, m = Math.hypot(x, z) || 1; return [e.x + (x / m) * d, e.z + (z / m) * d]; }, c0 = H0(a, p), c1 = H0(b, q), pts = []; for (let k = 0; k <= 60; k++) { const t = k / 60, u = 1 - t, f = (i) => u * u * u * [a.x, a.z][i] + 3 * u * u * t * c0[i] + 3 * u * t * t * c1[i] + t * t * t * [b.x, b.z][i]; pts.push([f(0), f(1)]); } const w = resample(pts, 8, false); add({ cls: l.cls, name: l.name, pts: w, grade: l.grade || 0.075, pins: [[0, a.y], [w.length - 1, b.y]], a, b }).bridgeName = null; continue; }
     let P = l.bridge ? resample([p, q], 80, false) : route(p[0], p[1], q[0], q[1], l.k || 4, 60);
     P = resample(P, 50, false); relax(P, l.cls === RC_LINK ? 10 : l.k > 5 ? 3 : 5, false);
     P.unshift([a.x, a.z]); P.push([b.x, b.z]); if (Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) < 1) P.shift(); if (Math.hypot(P[P.length - 1][0] - P[P.length - 2][0], P[P.length - 1][1] - P[P.length - 2][1]) < 1) P.pop();

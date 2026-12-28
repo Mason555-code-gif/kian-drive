@@ -1,64 +1,87 @@
 // The quarters of Kian that are not a plain grid, and the recipes that draw their streets. Plan time only.
 // Positions count avenues from the centre of the map: [first column, first row, last column, last row] in avenue blocks.
 import { clamp, lerp, rng, hash2, TAU } from '../math.js';
-import { network, entries, voronoi, oval, smoothLine, ribbon, disc, grow, union, minus, both, flat, area, centroid, along, lengths, lineDist } from './network.js';
+import { network, entries, oval, smoothLine, ribbon, disc, grow, union, minus, both, flat, area, centroid, along, lengths, lineDist } from './network.js';
 import { Site, inPoly } from './site.js';
 
 export const QUARTERS = [
-  { at: [-3, -1, -1, 1], kind: 'star', name: 'Étoile', n: 12, r: 60, rings: [0.45, 0.74], mix: 'hauss', land: 'arch', main: 1 },
+  { at: [-3, -1, -1, 1], kind: 'star', name: 'Étoile', n: 12, r: 60, rings: [0.5, 0.8], mix: 'hauss', land: 'arch', main: 1 },
   { at: [0, -3, 3, -1], kind: 'park', name: 'Kingsmere Park' },
-  { at: [-2, 1, 1, 3], kind: 'voro', name: 'Old Town', d: 104, jit: 0.3, cls: 10, mix: 'old', square: 74, land: 'cathedral', sw: 3 },
+  { at: [-2, 1, 1, 3], kind: 'web', name: 'Old Town', poly: 8, rings: [0.2, 0.39, 0.58, 0.77, 0.96, 1.17], n: 32, cls: 10, mix: 'old', land: 'cathedral', sw: 3 },
   { at: [-3, 1, -2, 3], kind: 'tower', name: 'Tower Field' },
   { at: [1, -1, 3, 1], kind: 'diag', name: 'Broad Street', lines: [[0, 1, 1, 0]], tall: 1 },
-  { at: [1, 1, 3, 3], kind: 'rings', name: 'Arts Quarter', rings: [0.2, 0.5, 0.78], n: [6, 8], land: 'pyramid', mix: 'mid' },
-  { at: [-2, -3, 0, -1], kind: 'waves', name: 'Terraces', amp: 34, mix: 'hauss' },
-  { at: [-5, -1, -3, 1], kind: 'voro', name: 'Honeycomb', d: 138, jit: 0.05, mix: 'mid', cls: 1 },
-  { at: [3, -1, 5, 1], kind: 'star', name: 'Union Circle', n: 8, r: 44, rings: [0.5], land: 'column', mix: 'mid' },
+  { at: [1, 1, 3, 3], kind: 'web', name: 'Arts Quarter', rings: [0.24, 0.55, 0.86], n: 16, land: 'pyramid', mix: 'mid' },
+  { at: [-2, -3, 0, -1], kind: 'terrace', name: 'Terraces', mix: 'hauss' },
+  { at: [-5, -1, -3, 1], kind: 'hex', name: 'Honeycomb', d: 138, mix: 'mid', cls: 1 },
+  { at: [3, -1, 5, 1], kind: 'star', name: 'Union Circle', n: 8, r: 44, rings: [0.5, 0.88], land: 'column', mix: 'mid' },
   { at: [-5, -3, -2, -1], kind: 'estate', name: 'Parkside', mix: 'estate' },
-  { at: [-5, 1, -3, 3], kind: 'waves', name: 'Westgate Terraces', amp: 40, turn: 1, mix: 'zone' },
+  { at: [-5, 1, -3, 3], kind: 'diamond', name: 'Westgate Diamonds', n: 4, mix: 'zone' },
   { at: [3, 1, 5, 3], kind: 'diag', name: 'Crossways', lines: [[0, 0, 1, 1], [0, 1, 1, 0]], land: 'obelisk' },
-  { at: [-2, 3, 1, 5], kind: 'rings', name: 'Southbank Rings', rings: [0.17, 0.4, 0.62, 0.82], n: [6, 10, 12], mix: 'low', land: 'pond' },
-  { at: [1, 3, 3, 5], kind: 'voro', name: 'Weavers', d: 112, jit: 0.34, mix: 'low', cls: 8, sw: 3.4 },
-  { at: [-4, 3, -2, 5], kind: 'rings', name: 'Garden District', rings: [0.16, 0.34, 0.52, 0.7, 0.86], n: [6, 8, 10, 12], mix: 'houses', land: 'pond', cls: 8, sw: 3 },
-  { at: [-1, -5, 1, -3], kind: 'star', name: 'Northgate Circus', n: 8, r: 40, rings: [0.42, 0.72], land: 'fountain2', mix: 'mid' },
-  { at: [1, -5, 3, -3], kind: 'waves', name: 'Halden Crescents', amp: 38, turn: 1, mix: 'low' },
+  { at: [-2, 3, 1, 5], kind: 'squares', name: 'Southbank Squares', mix: 'hauss' },
+  { at: [1, 3, 3, 5], kind: 'diamond', name: 'Weavers', n: 5, mix: 'low', cls: 8, sw: 3.4 },
+  { at: [-4, 3, -2, 5], kind: 'web', name: 'Garden District', rings: [0.18, 0.4, 0.62, 0.84], n: 16, mix: 'houses', land: 'pond', cls: 8, sw: 3 },
+  { at: [-1, -5, 1, -3], kind: 'star', name: 'Northgate Circus', n: 8, r: 40, rings: [0.45, 0.78, 1.12], land: 'fountain2', mix: 'mid' },
+  { at: [1, -5, 3, -3], kind: 'fan', name: 'Halden Crescents', side: 'S', step: 118, n: 12, mix: 'low' },
   { at: [-4, -5, -1, -3], kind: 'park2', name: 'Pine Hill Common' },
-  { at: [5, -3, 7, -1], kind: 'rings', name: 'Riverside Rings', rings: [0.2, 0.42, 0.64, 0.84], n: [6, 8, 10], mix: 'houses', land: 'pond', cls: 8, sw: 3 },
-  { at: [5, -1, 7, 1], kind: 'waves', name: 'Riverside', amp: 42, mix: 'low' },
-  { at: [-7, -1, -5, 1], kind: 'rings', name: 'Westbrook', rings: [0.18, 0.38, 0.58, 0.8], n: [6, 8, 10], mix: 'houses', land: 'pond', cls: 8, sw: 3 },
-  { at: [-7, -3, -5, -1], kind: 'waves', name: 'Westbrook Hills', amp: 46, mix: 'houses', cls: 8, sw: 3 },
-  { at: [-7, 1, -5, 3], kind: 'voro', name: 'West End', d: 126, jit: 0.3, mix: 'houses', cls: 8, sw: 3 },
-  { at: [-3, -6, 0, -5], kind: 'voro', name: 'North Village', d: 118, jit: 0.32, mix: 'houses', cls: 8, sw: 3 },
-  { at: [0, -6, 3, -5], kind: 'waves', name: 'North Shore Terraces', amp: 30, mix: 'low' },
+  { at: [5, -3, 7, -1], kind: 'fan', name: 'Riverside Gardens', side: 'W', step: 92, n: 12, mix: 'houses', cls: 8, sw: 3 },
+  { at: [5, -1, 7, 1], kind: 'terrace', name: 'Riverside', turn: 1, mix: 'low' },
+  { at: [-7, -1, -5, 1], kind: 'squares', name: 'Westbrook', mix: 'houses' },
+  { at: [-7, -3, -5, -1], kind: 'fan', name: 'Westbrook Hills', side: 'E', step: 92, n: 12, mix: 'houses', cls: 8, sw: 3 },
+  { at: [-7, 1, -5, 3], kind: 'hex', name: 'West End', d: 150, mix: 'houses', cls: 8, sw: 3 },
+  { at: [-3, -6, 0, -5], kind: 'terrace', name: 'North Village', mix: 'houses' },
+  { at: [0, -6, 3, -5], kind: 'diamond', name: 'North Shore', n: 4, mix: 'low' },
 ];
-const mid = (a, b) => (a + b) / 2;
+const mid = (a, b) => (a + b) / 2, turnBy = (a, b) => Math.abs(((a - b + Math.PI * 5) % TAU) - Math.PI);
+const straight = (a, b, c, d) => { const n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 30)), P = []; for (let k = 0; k <= n; k++) P.push(lerp(a, c, k / n), lerp(b, d, k / n)); return P; };
 // ---------------------------------------------------------------- recipes: each returns streets plus anything special
 const RECIPE = {
   star(g, R, o, r) {
     const cu = mid(R.U0, R.U1), near = g.V.filter((v) => Math.abs(v - mid(R.V0, R.V1)) < 70).sort((a, b) => Math.abs(a - mid(R.V0, R.V1)) - Math.abs(b - mid(R.V0, R.V1)))[0], cv = near ?? mid(R.V0, R.V1), hu = R.U1 - cu, hv = Math.min(R.V1 - cv, cv - R.V0), ways = [{ p: oval(cu, cv, o.r, o.r, 2, true), closed: 1, cls: 9, one: 1, main: 2 }];
     entries(g, R, cu, cv, o.n, 0, 0.24).forEach((e, k) => { const c = Math.cos(e[2]), s = Math.sin(e[2]), P = []; for (let q = 0; q <= 8; q++) P.push(lerp(cu + c * o.r, e[0], q / 8), lerp(cv + s * o.r, e[1], q / 8)); ways.push({ p: P, cls: k % 2 && !o.main ? 1 : k % 3 ? 1 : 2, name: null }); });
-    for (const f of o.rings) ways.push({ p: oval(cu, cv, Math.max(o.r + 62, hu * f), Math.max(o.r + 62, hv * f), lerp(2, 3.6, f)), closed: 1, cls: 1 }); return { ways, cu, cv, isle: [cu, cv], lands: [{ t: o.land, u: cu, v: cv, rot: o.land === 'arch' ? Math.PI / 2 : 0 }] };
+    for (const f of o.rings) ways.push({ p: oval(cu, cv, Math.max(o.r + 62, Math.min(hu, hv) * f), Math.max(o.r + 62, Math.min(hu, hv) * f)), closed: 1, cls: 1 }); return { ways, cu, cv, isle: [cu, cv], lands: [{ t: o.land, u: cu, v: cv, rot: o.land === 'arch' ? Math.PI / 2 : 0 }] };
   },
-  rings(g, R, o, r) {
-    const cu = mid(R.U0, R.U1), cv = mid(R.V0, R.V1), hu = R.U1 - cu, hv = R.V1 - cv, cls = o.cls || 1, ways = [], pt = (f, t) => { const n = lerp(2, 5, f), c = Math.cos(t), s = Math.sin(t); return f >= 1 ? null : [cu + Math.sign(c) * Math.pow(Math.abs(c), 2 / n) * hu * f, cv + Math.sign(s) * Math.pow(Math.abs(s), 2 / n) * hv * f]; };
-    for (const f of o.rings) ways.push({ p: oval(cu, cv, hu * f, hv * f, lerp(2, 5, f)), closed: 1, cls });
-    for (let m = 0; m < o.rings.length - 1; m++) { const n = o.n[m]; for (let k = 0; k < n; k++) { const t = ((k + (m % 2 ? 0.5 : 0) + 0.18) / n) * TAU, a = pt(o.rings[m], t), b = pt(o.rings[m + 1], t); ways.push({ p: smoothLine([a, [mid(a[0], b[0]) + (r() - 0.5) * 14, mid(a[1], b[1]) + (r() - 0.5) * 14], b]), cls }); } }
-    const L = o.rings[o.rings.length - 1]; for (const e of entries(g, R, cu, cv, o.gates || 12, 0.13, 0.26)) { const n = lerp(2, 5, L), dx = (e[0] - cu) / hu, dy = (e[1] - cv) / hv, k = L / Math.pow(Math.pow(Math.abs(dx), n) + Math.pow(Math.abs(dy), n), 1 / n); ways.push({ p: [cu + (e[0] - cu) * k, cv + (e[1] - cv) * k, mid(cu + (e[0] - cu) * k, e[0]), mid(cv + (e[1] - cv) * k, e[1]), e[0], e[1]], cls: cls === 8 ? 8 : 1 }); }
-    return { ways, isle: [cu, cv], lands: [{ t: o.land, u: cu, v: cv, r: Math.min(hu, hv) * o.rings[0] }] };
+  // Circles about one place, with straight streets running out from them. More streets join in at each circle.
+  // poly: straight-sided rings, as in old fortress towns
+  web(g, R, o) {
+    const cu = mid(R.U0, R.U1), cv = mid(R.V0, R.V1), m = Math.min(R.U1 - cu, R.V1 - cv), cls = o.cls || 1, L = o.rings.length, N = o.poly, w = N ? TAU / N : 0, rad = (f, t) => (N ? (m * f * Math.cos(w / 2)) / Math.cos((((t % w) + w * 1.5) % w) - w / 2) : m * f), at = (f, t) => [cu + Math.cos(t) * rad(f, t), cv + Math.sin(t) * rad(f, t)], E = entries(g, R, cu, cv, o.n, 0, N ? 0.1 : 0.2).sort((a, b) => a[2] - b[2]);
+    const ways = o.rings.map((f) => { const P = [], n = N ? N * Math.max(2, Math.round((m * f * w) / 26)) : 0; for (let k = 0; k < n; k++) P.push(...at(f, (k / n) * TAU + w / 2)); return { p: N ? P : oval(cu, cv, m * f, m * f), closed: 1, cls }; });
+    E.forEach((e, k) => { const [x, y] = at(o.rings[Math.min(L - 1, k % 4 === 0 ? 0 : k % 2 === 0 ? 1 : 2)], e[2]); ways.push({ p: straight(x, y, e[0], e[1]), cls }); });
+    return { ways, isle: [cu, cv], lands: [{ t: o.land, u: cu, v: cv, r: m * o.rings[0] }] };
   },
-  waves(g, R, o, r) {
-    const T = !!o.turn, A = T ? g.U : g.V, a0 = T ? R.i0 : R.j0, a1 = T ? R.i1 : R.j1, X0 = T ? R.V0 : R.U0, X1 = T ? R.V1 : R.U1, put = (x, y) => (T ? [y, x] : [x, y]), L = X1 - X0, cls = o.cls || 1, ways = [], n = Math.max(2, Math.round(L / 430)), w = (x) => { const t = (x - X0) / L; return o.amp * Math.sin(t * Math.PI * n) * Math.min(1, t * 7, (1 - t) * 7); }, Y = [];
-    for (let k = a0 + 1; k <= a1; k++) Y.push(A[k]); if (T && o.mix !== 'zone') for (let k = Y.length - 1; k > 0; k--) if (Y[k] - Y[k - 1] < 1) Y.splice(k, 1);
-    for (const y of Y) { const P = []; for (let k = 0; k <= Math.ceil(L / 9); k++) { const x = lerp(X0, X1, k / Math.ceil(L / 9)); P.push(...put(x, y + w(x))); } ways.push({ p: P, cls }); }
-    const rows = [T ? R.U0 : R.V0, ...Y, T ? R.U1 : R.V1], B = T ? g.V : g.U, b0 = T ? R.j0 : R.i0, b1 = T ? R.j1 : R.i1, lines = []; for (let k = b0 + 1; k <= b1; k++) lines.push(B[k]);
-    for (let q = 0; q < rows.length - 1; q++) { const edge = q === 0 || q === rows.length - 2; lines.forEach((x, k) => { if ((k + q) % 2 && lines.length > 2) return; const s = edge ? 0 : (r() - 0.5) * 40, y0 = rows[q] + (q ? w(x + s) : 0), y1 = rows[q + 1] + (q < rows.length - 2 ? w(x + s) : 0); ways.push({ p: [...put(x + s, y0), ...put(x + s, mid(y0, y1)), ...put(x + s, y1)], cls }); }); } return { ways };
+  // Half circles round a point on one side of the quarter, cut by streets that fan out from it
+  fan(g, R, o) {
+    const NS = o.side === 'S' || o.side === 'N', far = o.side === 'S' || o.side === 'E', cls = o.cls || 1, ways = [], pick = (A, a, b) => { const m = (a + b) / 2; return A.filter((x) => x > a + 60 && x < b - 60).reduce((p, q) => (Math.abs(q - m) < Math.abs(p - m) ? q : p)); }, A = NS ? g.U : g.V, a0 = NS ? R.U0 : R.V0, a1 = NS ? R.U1 : R.V1, c = pick(A, a0, a1), base = NS ? (far ? R.V1 : R.V0) : far ? R.U1 : R.U0, deep = NS ? R.V1 - R.V0 : R.U1 - R.U0, dir = far ? -1 : 1, put = (x, y) => (NS ? [x, y] : [y, x]);
+    const snapA = (x) => A.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p)), used = new Set([c]), na = Math.max(3, Math.round(deep / o.step)), r0 = deep / na;
+    for (let m = 1; m < na; m++) { const q = r0 * m, tie = (x) => { const y = snapA(x); if (used.has(y) || Math.abs(y - x) > 40 || y < a0 + 1 || y > a1 - 1) return x; used.add(y); return y; }, l = c - q > a0 + 40 ? tie(c - q) : c - q, h = c + q < a1 - 40 ? tie(c + q) : c + q, top = q, P = [], n = Math.max(16, Math.ceil(top / 5)); for (let k = 0; k <= n; k++) { const t = Math.PI * (1 - k / n), s = Math.cos(t); P.push(...put(c + s * (s < 0 ? c - l : h - c), base + dir * Math.sin(t) * top)); } ways.push({ p: P, cls }); }
+    const [cu, cv] = put(c, base), E = entries(g, R, cu, cv, 64, 0, 0.02).filter((e) => Math.abs((NS ? e[1] : e[0]) - base) > 30), want = [], M = o.n; for (let k = 1; k < M; k++) { const t = (k / M) * Math.PI, w = put(Math.cos(t), dir * Math.sin(t)), a = Math.atan2(w[1], w[0]), e = E.filter((q) => !want.some((y) => y[0] === q)).sort((p, q) => turnBy(p[2], a) - turnBy(q[2], a))[0]; if (e && !want.some((q) => turnBy(q[0][2], e[2]) < 0.09)) want.push([e, k]); }
+    for (const [e, k] of want) { const lv = k % 4 === 0 ? 0 : k % 2 === 0 ? 1 : 3, q = r0 * lv; if (Math.hypot(e[0] - cu, e[1] - cv) < q + 40) continue; ways.push({ p: straight(cu + Math.cos(e[2]) * q, cv + Math.sin(e[2]) * q, e[0], e[1]), cls: cls === 8 ? 8 : 1 }); }
+    return { ways, snap: 16 };
   },
-  voro(g, R, o, r) {
-    const P = [], d = o.d, w = R.U1 - R.U0, h = R.V1 - R.V0, nu = Math.max(3, Math.round(w / d)), nv = Math.max(3, Math.round(h / (d * 0.87))), cu = mid(R.U0, R.U1), cv = mid(R.V0, R.V1), K = o.square;
-    if (K) { P.push([cu, cv]); for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + 0.3; P.push([cu + Math.cos(a) * K * 2.02, cv + Math.sin(a) * K * 1.9]); } }
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu + (j & 1); i++) { const u = R.U0 + ((i + (j & 1 ? 0 : 0.5) + (r() - 0.5) * o.jit * 2) / nu) * w, v = R.V0 + ((j + 0.5 + (r() - 0.5) * o.jit * 2) / nv) * h; if (K && Math.hypot(u - cu, (v - cv) * 1.06) < K * 2.02 + d * 0.62) continue; if (u < R.U0 - 10 || u > R.U1 + 10) continue; P.push([u, v]); }
-    const ways = voronoi(P, R.U0, R.V0, R.U1, R.V1).filter((e) => Math.hypot(e[2] - e[0], e[3] - e[1]) > 9).map((e) => { const l = Math.hypot(e[2] - e[0], e[3] - e[1]), k = o.jit > 0.1 ? (r() - 0.5) * 0.22 * l : 0, m = [mid(e[0], e[2]) - ((e[3] - e[1]) / l) * k, mid(e[1], e[3]) + ((e[2] - e[0]) / l) * k]; return { p: smoothLine([[e[0], e[1]], m, [e[2], e[3]]]), cls: o.cls }; });
-    return { ways, snap: 20, isle: K ? [cu, cv] : null, lands: o.land ? [{ t: o.land, u: cu, v: cv }] : [] };
+  // Long straight terraces: every row is broken half way along the one before it
+  terrace(g, R, o) {
+    const T = !!o.turn, A = T ? g.U : g.V, a0 = T ? R.i0 : R.j0, a1 = T ? R.i1 : R.j1, X0 = T ? R.V0 : R.U0, X1 = T ? R.V1 : R.U1, put = (x, y) => (T ? [y, x] : [x, y]), cls = o.cls || 1, ways = [], Y = [T ? R.U0 : R.V0]; for (let k = a0 + 1; k <= a1; k++) Y.push(A[k]); Y.push(T ? R.U1 : R.V1);
+    for (const y of Y.slice(1, -1)) ways.push({ p: straight(...put(X0, y), ...put(X1, y)), cls }); const B = T ? g.V : g.U, b0 = T ? R.j0 : R.i0, b1 = T ? R.j1 : R.i1, C = []; for (let k = b0; k <= b1 + 1; k++) C.push(B[k]);
+    for (let q = 0; q < Y.length - 1; q++) for (let k = 1; k < C.length; k += 2) { const x = q % 2 ? mid(C[k - 1], C[k]) + (C[k] - C[k - 1]) * 0 : C[k]; if (x < X0 + 40 || x > X1 - 40) continue; ways.push({ p: straight(...put(x, Y[q]), ...put(x, Y[q + 1])), cls }); }
+    return { ways };
+  },
+  // Two sets of straight streets on the slant
+  diamond(g, R, o) {
+    const cls = o.cls || 1, ways = [], w = R.U1 - R.U0, h = R.V1 - R.V0, ny = o.n, nx = Math.max(2, Math.round((ny * w) / h)), near = (A, x) => { const b = A.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p)); return Math.abs(b - x) < 34 ? b : x; }, end = (u, v) => (Math.abs(v - R.V0) < 1 || Math.abs(v - R.V1) < 1 ? [near(g.U, u), v] : [u, near(g.V, v)]);
+    for (const s of [1, -1]) for (let k = 1; k < nx + ny; k++) { const a = Math.max(0, k - ny), b = Math.min(nx, k), P = [a, b].map((i) => { const j = k - i; return end(R.U0 + (s > 0 ? i : nx - i) * (w / nx), R.V0 + j * (h / ny)); }); if (Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) < 150) continue; ways.push({ p: straight(...P[0], ...P[1]), cls }); }
+    return { ways, snap: 20 };
+  },
+  // A plain grid whose crossings open into garden squares
+  squares(g, R, o) {
+    const cls = o.cls || 1, U = [], V = [], ways = [], a = 44, b = 36; for (let i = R.i0 + 1; i <= R.i1; i++) U.push(g.U[i]); for (let j = R.j0 + 1; j <= R.j1; j++) V.push(g.V[j]); const sq = (i, j) => (i + ((j >> 1) & 1)) % 2 === 0 && j % 2 === 1 && i >= 0 && i < U.length && j < V.length;
+    U.forEach((u, i) => { let v0 = R.V0; V.forEach((v, j) => { if (sq(i, j)) { ways.push({ p: straight(u, v0, u, v - b), cls }); v0 = v + b; ways.push({ p: [u - a, v - b, u, v - b, u + a, v - b, u + a, v, u + a, v + b, u, v + b, u - a, v + b, u - a, v], closed: 1, cls }); } }); ways.push({ p: straight(u, v0, u, R.V1), cls }); });
+    V.forEach((v, j) => { let u0 = R.U0; U.forEach((u, i) => { if (sq(i, j)) { ways.push({ p: straight(u0, v, u - a, v), cls }); u0 = u + a; } }); ways.push({ p: straight(u0, v, R.U1, v), cls }); });
+    return { ways, snap: 12 };
+  },
+  // Regular hexagons
+  hex(g, R, o) {
+    const w = R.U1 - R.U0, h = R.V1 - R.V0, nu = Math.max(3, Math.round(w / o.d)), d = w / nu, nv = Math.max(3, Math.round((h - d * 0.29) / (d * 0.866))), s = h / (nv * 1.5 + 0.5), cls = o.cls || 1, ways = [], X = (i) => R.U0 + i * d, seg = (a, b, c, e) => ways.push({ p: straight(a, b, c, e), cls });
+    for (let j = 0; j <= nv; j++) { const y = R.V0 + s * (1.5 * j + (j ? 0 : 0)), lo = y, hi = y + s / 2, odd = j & 1; for (let i = 0; i < nu * 2; i++) { const x0 = X(i / 2), x1 = X((i + 1) / 2), up = (i + odd) % 2 === 0; if (j > 0 && j < nv + (odd ? 1 : 1)) seg(x0, up ? hi : lo, x1, up ? lo : hi); } if (j < nv) for (let i = 0; i <= nu; i++) { const x = X(i + (odd ? 0.5 : 0)); if (x > R.U0 + 1 && x < R.U1 - 1) seg(x, j ? hi : R.V0, x, y + 1.5 * s); } }
+    return { ways, snap: 18 };
   },
   diag(g, R, o) {
     const ways = []; for (let i = R.i0 + 1; i <= R.i1; i++) ways.push({ p: [g.U[i], R.V0, g.U[i], mid(R.V0, R.V1), g.U[i], R.V1], cls: g.uw[i] === 11 ? 2 : 1 }); for (let j = R.j0 + 1; j <= R.j1; j++) ways.push({ p: [R.U0, g.V[j], mid(R.U0, R.U1), g.V[j], R.U1, g.V[j]], cls: g.vw[j] === 11 ? 2 : 1 });
@@ -66,7 +89,7 @@ const RECIPE = {
     const c = o.land ? [mid(R.U0, R.U1), mid(R.V0, R.V1)] : null; if (c) { for (const w of ways) w.p = w.p.slice(); return { ways: [{ p: oval(c[0], c[1], 40, 40, 2, true), closed: 1, cls: 9, one: 1, main: 2 }, ...ways.flatMap((w) => without(w, c, 40))], snap: 24, isle: c, lands: [{ t: o.land, u: c[0], v: c[1] }] }; } return { ways, snap: 24 };
   },
   estate(g, R, o, r) {
-    const cu = mid(R.U0, R.U1), cv = mid(R.V0, R.V1), hu = R.U1 - cu, hv = R.V1 - cv, ways = [{ p: wob(oval(cu, cv, hu * 0.62, hv * 0.6, 3.4), 16, r), closed: 1, cls: 1 }, { p: smoothLine([[cu - hu * 0.62, cv + 20], [cu - hu * 0.3, cv - 50], [cu + hu * 0.05, cv + 30], [cu + hu * 0.35, cv - 24], [cu + hu * 0.62, cv + 10]]), cls: 8, reach: 2 }];
+    const cu = mid(R.U0, R.U1), cv = mid(R.V0, R.V1), hu = R.U1 - cu, hv = R.V1 - cv, ways = [{ p: oval(cu, cv, hu * 0.62, hv * 0.6, 3.4), closed: 1, cls: 1 }, { p: smoothLine([[cu - hu * 0.62, cv + 20], [cu - hu * 0.3, cv - 50], [cu + hu * 0.05, cv + 30], [cu + hu * 0.35, cv - 24], [cu + hu * 0.62, cv + 10]]), cls: 8, reach: 2 }];
     for (const e of entries(g, R, cu, cv, 8, 0.4, 0.4)) { const n = 3.4, dx = (e[0] - cu) / (hu * 0.62), dy = (e[1] - cv) / (hv * 0.6), k = 1 / Math.pow(Math.pow(Math.abs(dx), n) + Math.pow(Math.abs(dy), n), 1 / n); const a = [cu + (e[0] - cu) * k * 0.97, cv + (e[1] - cv) * k * 0.97]; ways.push({ p: smoothLine([a, [mid(a[0], e[0]), mid(a[1], e[1])], e]), cls: 1, reach: 1 }); }
     for (const [a, s] of [[-0.42, -1], [0, -1], [0.4, -1], [-0.2, 1], [0.2, 1], [0.48, 1]]) { const u = cu + a * hu, v = cv + s * hv * 0.6; ways.push({ p: smoothLine([[u, v], [u + 14 * s, v - s * 50], [u - 6, v - s * hv * 0.27]]), cls: 8, bulb: 12 }); } return { ways, reach: 26 };
   },
@@ -87,15 +110,14 @@ const RECIPE = {
   },
   // Formal lawns either side of a lattice tower that cars can drive under
   tower(g, R) {
-    const cu = mid(R.U0, R.U1), cv = g.V.reduce((p, q) => (Math.abs(q - lerp(R.V0, R.V1, 0.36)) < Math.abs(p - lerp(R.V0, R.V1, 0.36)) ? q : p)), rr = 100, ways = [{ p: oval(cu, cv, rr, rr, 2, true), closed: 1, cls: 9, one: 1, main: 2 }, { p: [R.U0, cv, cu - rr, cv], cls: 1 }, { p: [cu + rr, cv, R.U1, cv], cls: 1 }], mu = g.U.filter((u) => u > R.U0 + 20 && u < R.U1 - 20).sort((a, b) => Math.abs(a - cu) - Math.abs(b - cu))[0];
-    ways.push({ p: smoothLine([[mu, R.V0], [lerp(mu, cu, 0.6), lerp(R.V0, cv - rr, 0.6)], [cu, cv - rr]]), cls: 1 }); const z = R.V1 - cv, V = (t) => cv + rr + (R.V1 - cv - rr) * t, y2 = g.V.reduce((p, q) => (Math.abs(q - V(0.55)) < Math.abs(p - V(0.55)) ? q : p)); ways.push({ p: [R.U0, y2, cu, y2, R.U1, y2], cls: 11 }); void z;
+    const cu = mid(R.U0, R.U1), cv = g.V.reduce((p, q) => (Math.abs(q - lerp(R.V0, R.V1, 0.36)) < Math.abs(p - lerp(R.V0, R.V1, 0.36)) ? q : p)), rr = 100, ways = [{ p: oval(cu, cv, rr, rr, 2, true), closed: 1, cls: 9, one: 1, main: 2 }, { p: [R.U0, cv, cu - rr, cv], cls: 1 }, { p: [cu + rr, cv, R.U1, cv], cls: 1 }];
+    ways.push({ p: straight(cu, R.V0, cu, cv - rr), cls: 1 }); const z = R.V1 - cv, V = (t) => cv + rr + (R.V1 - cv - rr) * t, y2 = g.V.reduce((p, q) => (Math.abs(q - V(0.55)) < Math.abs(p - V(0.55)) ? q : p)); ways.push({ p: [R.U0, y2, cu, y2, R.U1, y2], cls: 11 }); void z;
     const foot = []; for (const e of [-1, 1]) for (const d of [30, 118]) foot.push([cu + e * d, cv + rr * 0.6, cu + e * d, mid(cv, R.V1), cu + e * d, R.V1]); for (const t of [0.25, 0.8]) foot.push([R.U0, V(t), cu, V(t), R.U1, V(t)]); foot.push([R.U0, R.V0, cu, cv], [R.U1, R.V0, cu, cv]);
     return { ways, foot, all: 'park', isle: [cu, cv], isleType: 'plaza', formal: [cu, 30, 118], lands: [{ t: 'lattice', u: cu, v: cv, clear: 90 }, { t: 'fountain', u: cu, v: V(0.25), clear: 12 }, { t: 'fountain', u: cu, v: V(0.8), clear: 12 }] };
   },
 };
 // Cut the part of a street that would run through a circle
 function without(w, c, rr) { const P = w.p, S = lengths(P), L = S[S.length - 1], out = []; let cur = []; const n = Math.ceil(L / 6); for (let k = 0; k <= n; k++) { const [u, v] = along(P, S, (L * k) / n), d = Math.hypot(u - c[0], v - c[1]); if (d >= rr) { if (!cur.length && k) { const q = Math.atan2(v - c[1], u - c[0]); cur.push(c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr); } cur.push(u, v); } else if (cur.length) { const q = Math.atan2(cur[cur.length - 1] - c[1], cur[cur.length - 2] - c[0]); cur.push(c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr); out.push(cur); cur = []; } } if (cur.length > 3) out.push(cur); return out.filter((p) => lengths(p).pop() > 12).map((p) => ({ ...w, p })); }
-const wob = (P, a, r) => { const f = r() * 6, o = []; let cu = 0, cv = 0; const n = P.length / 2; for (let i = 0; i < n; i++) { cu += P[i * 2] / n; cv += P[i * 2 + 1] / n; } for (let i = 0; i < n; i++) { const t = (i / n) * TAU, k = 1 + (a / 300) * Math.sin(t * 5 + f); o.push(cu + (P[i * 2] - cu) * k, cv + (P[i * 2 + 1] - cv) * k); } return o; };
 const F = (P) => Float32Array.from(P), box = (P) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < P.length; i += 2) { a = Math.min(a, P[i]); c = Math.max(c, P[i]); b = Math.min(b, P[i + 1]); d = Math.max(d, P[i + 1]); } return [a, b, c, d]; };
 
 export function makeSite(g, l, q, zone) {

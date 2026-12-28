@@ -51,7 +51,8 @@ export function network(g, R, ways, opt = {}) {
   for (const n of nodes) { const p = n.q.find((c) => c.per && c.g) || n.q.find((c) => c.per); if (p) { n.u = p.u; n.v = p.v; n.per = p.per; } else { n.u = n.q.reduce((s, c) => s + c.u, 0) / n.q.length; n.v = n.q.reduce((s, c) => s + c.v, 0) / n.q.length; } n.e = []; delete n.q; }
   const roads = []; W.forEach((w, a) => {
     const c = cuts[a].sort((x, y) => x.s - y.s), L = S[a][S[a].length - 1]; if (!c.length) return; const N = c.length, m = w.closed ? N : N - 1;
-    for (let k = 0; k < m; k++) { const x = c[k], y = c[(k + 1) % N], s0 = x.s, s1 = k + 1 < N ? y.s : y.s + L; if (x.n === y.n && (s1 - s0 < 70 || !w.closed)) continue; if (s1 - s0 < 4) continue; const p = [nodes[x.n].u, nodes[x.n].v], n = S[a].length; for (let r = 0; r < (w.closed ? 2 : 1); r++) for (let i = 0; i < n - (w.closed ? 1 : 0); i++) { const s = S[a][i] + r * L; if (s > s0 + 5 && s < s1 - 5) p.push(w.p[i * 2], w.p[i * 2 + 1]); } p.push(nodes[y.n].u, nodes[y.n].v);
+    for (let k = 0; k < m; k++) { const x = c[k], y = c[(k + 1) % N], s0 = x.s, s1 = k + 1 < N ? y.s : y.s + L; if (x.n === y.n && (s1 - s0 < 70 || !w.closed)) continue; if (s1 - s0 < 4) continue; const A = nodes[x.n], B = nodes[y.n], X = along(w.p, S[a], s0), Z = along(w.p, S[a], w.closed ? s1 % L : s1), p = [A.u, A.v], n = S[a].length; // a junction that moved takes the whole street with it, evenly, so nothing kinks
+      for (let r = 0; r < (w.closed ? 2 : 1); r++) for (let i = 0; i < n - (w.closed ? 1 : 0); i++) { const s = S[a][i] + r * L, t = (s - s0) / (s1 - s0); if (s > s0 + 5 && s < s1 - 5) p.push(w.p[i * 2] + lerp(A.u - X[0], B.u - Z[0], t), w.p[i * 2 + 1] + lerp(A.v - X[1], B.v - Z[1], t)); } p.push(nodes[y.n].u, nodes[y.n].v);
       const len = lengths(p).pop(); if (roads.some((q) => ((q.a === x.n && q.b === y.n) || (q.a === y.n && q.b === x.n)) && Math.abs(q.len - len) < len * 0.3 && len < 160)) continue; roads.push({ p, cls: w.cls, hw: w.hw || CLS[w.cls].hw, a: x.n, b: y.n, len, one: w.one ? 1 : 0, main: w.main || 0, name: w.name || null, bulb: w.bulb && (k === m - 1) ? w.bulb : 0 }); }
   });
   // drop stubs that lead nowhere
@@ -69,9 +70,5 @@ export function network(g, R, ways, opt = {}) {
 export function entries(g, R, cu, cv, n, turn = 0, gap = 0.2) {
   const A = []; for (let i = R.i0; i <= R.i1 + 1; i++) { A.push([g.U[i], R.V0], [g.U[i], R.V1]); } for (let j = R.j0 + 1; j <= R.j1; j++) { A.push([R.U0, g.V[j]], [R.U1, g.V[j]]); }
   const got = []; for (let k = 0; k < n; k++) { const t = turn + (k / n) * TAU; let b = null, bd = 0.42; for (const p of A) { const a = Math.atan2(p[1] - cv, p[0] - cu), d = Math.abs(((a - t + Math.PI * 5) % TAU) - Math.PI); if (d < bd && !got.some((q) => Math.abs(((q[2] - a + Math.PI * 5) % TAU) - Math.PI) < gap)) { bd = d; b = [p[0], p[1], a]; } } if (b) got.push(b); } return got;
-}
-// Organic cells: every edge of a Voronoi diagram of the given points, inside a box
-export function voronoi(P, x0, y0, x1, y1) {
-  const E = []; P.forEach((p, i) => { let c = [[x0, y0, -1], [x1, y0, -1], [x1, y1, -1], [x0, y1, -1]]; P.forEach((q, j) => { if (i === j) return; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, nx = q[0] - p[0], ny = q[1] - p[1], f = (a) => (a[0] - mx) * nx + (a[1] - my) * ny, o = []; for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length], fa = f(a), fb = f(b); if (fa <= 0) { o.push(a); if (fb > 0) { const t = fa / (fa - fb); o.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), j]); } } else if (fb <= 0) { const t = fa / (fa - fb); o.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), a[2]]); } } c = o; }); c.forEach((a, k) => { const b = c[(k + 1) % c.length]; if (a[2] > i) E.push([a[0], a[1], b[0], b[1], i, a[2]]); }); }); return E;
 }
 export { rng };

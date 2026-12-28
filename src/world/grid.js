@@ -1,4 +1,4 @@
-// A warped street grid (the city and each village). Pure functions so worker, physics and tests agree exactly.
+// A street grid (the city and each village), straight unless it is given a bend. Pure functions so worker, physics and tests agree exactly.
 import { Noise2, sat, smooth, hash2 } from '../math.js';
 import { Site } from './site.js';
 

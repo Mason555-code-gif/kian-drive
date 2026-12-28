@@ -5,7 +5,7 @@ export class Sound {
   constructor() { this.vol = 0.7; this.mix = { engine: 1, fx: 1 }; this.eng = null; this.ready = false; this.nodes = {}; }
   // Must be called from a user gesture.
   async start() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try {
+    if (this.ctx) { if (this.ctx.state === 'closed') this.renew(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try {
       const c = (this.ctx = new AC({ latencyHint: 'interactive' })), out = (this.out = c.createGain()), comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; out.gain.value = this.vol; out.connect(comp).connect(c.destination); this.master = c.createGain(); this.master.connect(out); this.world = c.createGain(); this.world.gain.value = this.mix.fx; this.world.connect(this.master); this.engBus = c.createGain(); this.engBus.gain.value = this.mix.engine; this.engBus.connect(this.master); this.ui = c.createGain(); this.ui.gain.value = 0.5 * Math.min(1, this.mix.fx); this.ui.connect(out);
       const L = c.sampleRate * 2, b = (this.white = c.createBuffer(1, L, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1; const br = (this.brown = c.createBuffer(1, L, c.sampleRate)), e = br.getChannelData(0); let z = 0; for (let i = 0; i < L; i++) { z = z * 0.985 + (Math.random() * 2 - 1) * 0.12; e[i] = z; }
       const loop = (buf, type, f, q, name) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.world); s.start(0, Math.random()); this.nodes[name] = { g: g.gain, f: fl.frequency, r: s.playbackRate }; };
@@ -13,6 +13,8 @@ export class Sound {
       this.engGain = c.createGain(); this.engFilter = c.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 18000; this.engGain.gain.value = 0.85; this.engGain.connect(this.engFilter).connect(this.engBus); await c.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url)); this.ready = true; if (this.want) this.engine(this.want);
     } catch (err) { console.warn('Audio limited:', err.message); this.ready = false; }
   }
+  // A new sound system in place of one that stopped working
+  renew() { const c = this.ctx; this.ctx = this.eng = this.hn = null; this.ready = false; this.nodes = {}; this.muted = undefined; if (c) { c.onstatechange = null; if (c.state !== 'closed') c.close().catch(() => {}); } this.start(); }
   setVolume(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   // Shares of the master volume, 0 to 1 each
   setMix(engine, fx) { this.mix = { engine, fx }; if (!this.world) return; const t = this.ctx.currentTime; this.engBus.gain.setTargetAtTime(engine, t, 0.05); this.world.gain.setTargetAtTime(fx, t, 0.05); this.ui.gain.setTargetAtTime(0.5 * Math.min(1, fx), t, 0.05); }
