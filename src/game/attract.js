@@ -5,7 +5,7 @@ const LEN = 17;
 
 export class Attract {
   constructor(game) { this.g = game; this.i = 0; this.at = { x: 0, y: 0, z: 0 }; this.on = false; this.t = 0; }
-  async start() { const g = this.g; this.on = true; this.vis = g.avatar.group.visible; if (g.mode === 'foot') g.avatar.group.visible = false; g.snd.horn(false); g.fade = 0; await this.cut(); }
+  async start() { const g = this.g; this.on = true; g.jets.off(); this.vis = g.avatar.group.visible; if (g.mode === 'foot') g.avatar.group.visible = false; g.snd.horn(false); g.fade = 0; await this.cut(); }
   // Leave the city view and go back to the player
   async stop() { const g = this.g; if (!this.on) return; this.on = this.busy = false; this.tk = null; g.fadeTo = 0; g.fade = Math.min(g.fade, 0.2); g.hush = true; if (g.mode === 'foot') g.avatar.group.visible = true; g.cam.fov = g.prof.set.fov; g.cam.updateProjectionMatrix(); this.reset(); g.camSnap = true; g.pipe.first = true; g.tick(0.016); await g.settle(); g.camSnap = true; g.pipe.first = true; g.hush = false; g.fadeTo = 1; g.calm = 2500; }
   // Stop at once, when a race takes over from the menu
