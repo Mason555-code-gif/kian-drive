@@ -14,6 +14,7 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 
 ## What is in it
 
+- **Loading screen**: pictures taken in the game, the menu song from your first tap or key press (browsers keep a page silent until then), and a full-width visualiser that is also the progress bar.
 - **Main menu**: Freeroam, Racing, Garage, Settings and your account, with menu music and a visualiser that follows it. The Main menu button brings you back from anywhere in the game.
 - **Racing**: time trials on four maps with three tracks each: Tokyo at night, Shanghai at night, San Francisco in the morning and the Swiss Alps in the afternoon. You race your own best time, shown as a ghost car. Use a car from your garage or a loan car. Online racing is shown but locked, for a later version.
 - **Accounts**: register and log in with a username and password to keep your cars, their mods, money and race times. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) to turn on online accounts; until then each account lives on the device it was made on.

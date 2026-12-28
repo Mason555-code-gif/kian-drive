@@ -199,6 +199,7 @@ export class Pipeline {
       l.target.position.copy(c); l.position.copy(c).addScaledVector(sd, 700); l.target.updateMatrixWorld(); l.updateMatrixWorld();
     });
   }
+  hazeMaps() { const u = this.pVol.u; this.suns.forEach((l, i) => { u['tS' + i].value = l.shadow.map ? l.shadow.map.depthTexture : null; u['uM' + i].value.copy(l.shadow.matrix); }); }
   // The fullscreen passes in use at this quality level, and where each one draws to
   passes() { const q = this.q, t = this.res; return [[q.ao, this.pAO, t], [q.ao, this.pBlur, t], [q.ssr, this.pSSR, t], [q.vol, this.pVol, t], [1, this.pRes, t], [q.taa, this.pTAA, t], [1, this.pLum, t], [1, this.pDown0, t], [1, this.pDown, t], [1, this.pUp, t], [q.rays, this.pRays, t], [q.mir, this.pMir, t], [1, this.pFinal, this.ldr], [this.ldr, this.pUpscale, null]].filter((a) => a[0] && a[1]).map((a) => a.slice(1)); }
   // Compile everything the next picture needs in the background, so that the page stays alive meanwhile. A shader is made
@@ -212,7 +213,7 @@ export class Pipeline {
     const r = this.r, L = 9, by = new Map(), sets = [], suns = []; scene.traverseVisible((o) => { if (o.isLight) suns.push(o); else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) { const m = Array.isArray(o.material) ? o.material[0] : o.material; let a = by.get(m); if (!a || a.length > 60) { by.set(m, (a = [])); sets.push(a); } a.push(o); } });
     const was = cam.layers.mask; for (const l of suns) l.layers.enable(L); cam.updateMatrixWorld();
     for (let i = 0; i < sets.length; i++) { cam.layers.set(L); for (const o of sets[i]) o.layers.enable(L); this.shadows(cam); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.sc); r.render(scene, cam); r.setRenderTarget(null); for (const o of sets[i]) o.layers.disable(L); cam.layers.mask = was; step(((i + 1) / sets.length) * 0.8); await breath(); }
-    for (const l of suns) l.layers.disable(L); const P = this.passes(); for (let i = 0; i < P.length; i++) { P[i][0].render(r, P[i][1]); r.setRenderTarget(null); step(0.8 + (i / P.length) * 0.2); await breath(); }
+    for (const l of suns) l.layers.disable(L); if (this.q.vol) this.hazeMaps(); const P = this.passes(); for (let i = 0; i < P.length; i++) { P[i][0].render(r, P[i][1]); r.setRenderTarget(null); step(0.8 + (i / P.length) * 0.2); await breath(); }
   }
   render(scene, cam, dt) {
     const r = this.r, q = this.q, U = this.U; this.frame++; G.uFrame.value = this.frame; G.uCam.value.copy(cam.position);
@@ -225,7 +226,7 @@ export class Pipeline {
     U.tDepth.value = this.sc.depthTexture; U.tCol.value = this.sc.textures[0]; U.tBuf.value = this.sc.textures[1]; U.uRes.value.set(this.w, this.h);
     if (q.ao) { this.pAO.render(r, this.ao[0]); this.pBlur.u.tA.value = this.ao[0].texture; this.pBlur.u.uPx.value.set(2 / this.w, 2 / this.h); this.pBlur.render(r, this.ao[1]); this.pRes.u.tAO.value = this.ao[1].texture; }
     if (q.ssr) { this.pSSR.render(r, this.ssr); this.pRes.u.tSSR.value = this.ssr.texture; }
-    if (q.vol) { const u = this.pVol.u; this.suns.forEach((l, i) => { u['tS' + i].value = l.shadow.map ? l.shadow.map.depthTexture : null; u['uM' + i].value.copy(l.shadow.matrix); }); u.uDen.value = this.airK * (0.75 + 0.25 * this.fogK); this.pVol.render(r, this.vol); this.pRes.u.tVol.value = this.vol.texture; }
+    if (q.vol) { const u = this.pVol.u; this.hazeMaps(); u.uDen.value = this.airK * (0.75 + 0.25 * this.fogK); this.pVol.render(r, this.vol); this.pRes.u.tVol.value = this.vol.texture; }
     this.pRes.u.uTSun.value.copy(this.sky.trueSun); this.pRes.u.uFog.value = (1 / 11500) * this.fogK; this.pRes.render(r, this.res);
     let cur = this.res; if (q.taa) { const [a, b] = this.hist; this.pTAA.u.tCur.value = this.res.texture; this.pTAA.u.tHist.value = a.texture; this.pTAA.u.uReset.value = this.first ? 1 : 0; this.pTAA.render(r, b); this.hist = [b, a]; cur = b; }
     { const [a, b] = this.lum; this.pLum.u.tA.value = cur.texture; this.pLum.u.tB.value = a.texture; this.pLum.u.uK.value = this.first ? 1 : 1 - Math.exp(-dt * 1.7); this.pLum.render(r, b); this.lum = [b, a]; this.pFinal.u.tLum.value = b.texture; }
