@@ -8,9 +8,10 @@ export const G = {
   tLamp: { value: null }, uLamp: { value: new THREE.Vector4(0, 0, 512, 0) },
   tProbe: { value: null }, uProbeOn: { value: 0 }, uFrame: { value: 0 }, uSkyAmb: { value: 1 }, uCam: { value: new THREE.Vector3() },
   tHeight: { value: null }, tBio: { value: null }, tLand: { value: null }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uTown: { value: 0.55 }, uGlow: { value: new THREE.Vector3() }, uNeon: { value: 0.3 },
+  uSoft: { value: 0 }, uSSS: { value: 1 }, tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirY: { value: new THREE.Vector2() },
 };
 export const COMMON = /* glsl */`
-uniform float uTime, uNight, uWet, uRain, uFrame; uniform vec3 uSunDir, uCam; uniform vec4 uCloud, uLamp; uniform sampler2D tNoise, tDetail, tLamp;
+uniform float uTime, uNight, uWet, uRain, uFrame, uSoft, uSSS; uniform vec3 uSunDir, uCam; uniform vec4 uCloud, uLamp; uniform sampler2D tNoise, tDetail, tLamp;
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
@@ -72,13 +73,21 @@ export function installChunks() {
     for ( int i=0; i<5; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 5, phi ) * r, c.z ) );
     return s*.2;
   }
+  // Contact-hardening: three probes held ever closer to the sun tell how far away the blocker is, and the penumbra widens with that distance.
+  float csSoft( sampler2DShadow m, vec3 c, float bias, float W, float base ){
+    float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 5.588238*mod(uFrame,64.), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, z = c.z+bias, t = sign(bias)/1399., s = 0.;
+    float a = 1.-texture( m, vec3( c.xy + vogelDiskSample( 0, 3, phi )*.35/W, z+t*1.5 ) ), b = 1.-texture( m, vec3( c.xy + vogelDiskSample( 1, 3, phi )*.6/W, z+t*8. ) ), d = 1.-texture( m, vec3( c.xy + vogelDiskSample( 2, 3, phi )*1.1/W, z+t*32. ) );
+    float r = clamp( base + max( a*.05, max( b*.24, d*.75 ) ), base, .9 )/W;
+    for ( int i=0; i<8; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 8, phi ) * r, z ) );
+    return s*.125;
+  }
   float sunShadow(){
     float d0 = fract( 52.98 * fract( dot( gl_FragCoord.xy + 3.7*mod(uFrame,32.), vec2( 0.06711, 0.00584 ) ) ) )*.05;
     vec3 c = vDirectionalShadowCoord[0].xyz; vec2 e = abs(c.xy-.5);
-    if ( max(e.x,e.y) < .49-d0 && c.z<1. && c.z>0. ) return csTap( directionalShadowMap[0], vec3(c.xy,c.z+directionalLightShadows[0].shadowBias), .0011 );
+    if ( max(e.x,e.y) < .49-d0 && c.z<1. && c.z>0. ) return uSoft>.5 ? csSoft( directionalShadowMap[0], c, directionalLightShadows[0].shadowBias, 30., .025 ) : csTap( directionalShadowMap[0], vec3(c.xy,c.z+directionalLightShadows[0].shadowBias), .0011 );
     #if NUM_DIR_LIGHT_SHADOWS > 1
     c = vDirectionalShadowCoord[1].xyz; e = abs(c.xy-.5);
-    if ( max(e.x,e.y) < .49-d0 && c.z<1. && c.z>0. ) return csTap( directionalShadowMap[1], vec3(c.xy,c.z+directionalLightShadows[1].shadowBias), .0008 );
+    if ( max(e.x,e.y) < .49-d0 && c.z<1. && c.z>0. ) return uSoft>.5 ? csSoft( directionalShadowMap[1], c, directionalLightShadows[1].shadowBias, 124., .08 ) : csTap( directionalShadowMap[1], vec3(c.xy,c.z+directionalLightShadows[1].shadowBias), .0008 );
     #endif
     #if NUM_DIR_LIGHT_SHADOWS > 2
     c = vDirectionalShadowCoord[2].xyz; e = abs(c.xy-.5);

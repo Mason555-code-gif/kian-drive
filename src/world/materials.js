@@ -11,6 +11,9 @@ vec3 grassCol(vec2 xz){ float m=texture2D(tNoise,xz*.0021).b, n=texture2D(tNoise
 vec4 fieldCol(vec2 xz){ vec2 q=vec2(xz.x*.94+xz.y*.34,-xz.x*.34+xz.y*.94); q.x+=30.*sin(q.y*.003); vec2 c=q/vec2(190.,140.); vec2 i=floor(c),f=fract(c); float h=h21(i); float e=min(min(f.x,1.-f.x)*190.,min(f.y,1.-f.y)*140.); vec3 col=h<.24?vec3(.27,.205,.078):h<.42?vec3(.075,.11,.026):h<.56?vec3(.105,.068,.04):h<.72?vec3(.33,.28,.045):h<.86?vec3(.10,.125,.035):vec3(.19,.17,.07); float r=h<.5?q.x:q.y; col*=.82+.18*smoothstep(-.6,.6,sin(r*2.6))*(h<.86?1.:0.)+.0; return vec4(mix(vec3(.05,.068,.02),col,smoothstep(1.4,2.6,e)),e); }
 `;
 
+// Snow is not white paint: light sinks in, comes back blue past the edge of a shadow, and single crystals flash.
+const SNOWLIT = /* glsl */`if(snow>.02){ vec3 L=directLight.direction; float nl=dot(normal,L); vec3 k=vec3(.10,.20,.36)*uSSS; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*max(vec3(0.),max(vec3(0.),(vec3(nl)+k)/((1.+k)*(1.+k)))-max(nl,0.))*snow; reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.88,.98,1.16),snow*uSSS);
+      if(dist<38.&&uSSS>.5){ vec2 gp=xz*46.; vec3 h=h33(vec3(floor(gp),3.)); vec3 mn=normalize(tn+(h*2.-1.)*.75); vec3 hv=normalize(normalize(cameraPosition-wP)+uSunDir); float g=smoothstep(.985,.999,dot(mn,hv))*smoothstep(.42,.1,length(fract(gp)-.5)); reflectedLight.directSpecular+=directLight.color*g*snow*.22*smoothstep(38.,14.,dist); } }`;
 export function terrainMaterial() {
   return std({ roughness: 1, metalness: 0 }, {
     vp: LANDFN + /* glsl */`attribute vec4 iNode; varying float vMk;`,
@@ -34,8 +37,10 @@ export function terrainMaterial() {
       float rd=bio.r*63.75-4.; float vg=smoothstep(4.6,1.2,rd+1.6*(n0.r-.5))*step(-3.9,rd-1.); c=mix(c,vec3(.13,.108,.08)*(.6+.8*n0.r),vg*.75*(1.-sand)); c=mix(c,vec3(.115,.105,.085)*(.7+.6*n0.r),bio.a*uTown);
       c*=mix(1.,.55+.75*dt.b,near*(1.-snow*.7)); diffuseColor.rgb=c; R=mix(.96,.62,max(snow*.6,sand*wetS)); R=mix(R,.6,uWet*.4*(1.-cv));
       float gl=clamp(land.z,0.,1.); diffuseColor.rgb*=.55+.45*gl;
-      vec3 bn=vec3((dt.xy-.5)*bump*2.*near,0.)+vec3((texture2D(tDetail,xz*.028).xy-.5)*(.5+rk*1.3)*mid,0.); vec3 wn2=normalize(vec3(tn.x-bn.x,tn.y,tn.z-bn.y));`,
+      vec3 bn=vec3((dt.xy-.5)*bump*2.*near*(1.-snow*.55),0.)+vec3((texture2D(tDetail,xz*.028).xy-.5)*(.5+rk*1.3)*mid*(1.-snow*.8),0.);
+      if(snow>.02){ vec2 w=vec2(.82*xz.x+.57*xz.y,-.57*xz.x+.82*xz.y),q1=w*vec2(.019,.062),q2=w*vec2(.11,.29); float a0=texture2D(tNoise,q1).r,b0=texture2D(tNoise,q2).r; vec2 g=vec2(texture2D(tNoise,q1+vec2(.006,0.)).r-a0,texture2D(tNoise,q1+vec2(0.,.006)).r-a0)*vec2(2.2,5.4)*mid*(.35+1.3*n2.g*n2.r+.5*smoothstep(.45,.7,n1.b))+vec2(texture2D(tNoise,q2+vec2(.006,0.)).r-b0,texture2D(tNoise,q2+vec2(0.,.006)).r-b0)*vec2(2.4,3.6)*near*.5; bn.xy+=vec2(.82*g.x-.57*g.y,.57*g.x+.82*g.y)*snow; diffuseColor.rgb*=1.+(a0-.5)*.16*snow; } vec3 wn2=normalize(vec3(tn.x-bn.x,tn.y,tn.z-bn.y));`,
     fn: `normal=normalize(mat3(viewMatrix)*wn2);`,
+    fe: SNOWLIT,
   });
 }
 
@@ -154,13 +159,16 @@ export function buildingMaterial(signs) {
 // ------------------------------------------------------------------ water
 export function waterMaterial(water) {
   return std({ roughness: 0.06, metalness: 0, color: 0x061a22 }, {
-    uniforms: { tWater: { value: water }, uLevel: { value: 0 } }, vp: LANDFN, fp: LANDFN + `uniform sampler2D tWater; uniform float uLevel;`,
+    uniforms: { tWater: { value: water }, uLevel: { value: 0 } }, vp: LANDFN, fp: LANDFN + `uniform sampler2D tWater,tMir; uniform mat4 uMirM; uniform vec2 uMirY; uniform float uLevel;`,
     fm: /* glsl */`
       vec2 xz=wP.xz; float dist=distance(wP,cameraPosition); float dep=uLevel-hAt(clamp(xz,vec2(-5110.),vec2(5110.))); if(max(abs(xz.x),abs(xz.y))>5100.)dep=60.; float t=uTime;
       vec2 a=texture2D(tWater,xz*.021+vec2(t*.011,t*.006)).xy-.5, b=texture2D(tWater,xz*.057-vec2(t*.013,-t*.017)).xy-.5, c2=texture2D(tWater,xz*.0043+vec2(-t*.0021,t*.0016)).xy-.5, e=texture2D(tWater,xz*.23+vec2(t*.05,t*.03)).xy-.5; float k=mix(.35,1.,smoothstep(0.,9.,dep))*(uLevel>1.?.4:1.);
       vec2 wv=(a*.55+b*.38+c2*.75+e*.18*smoothstep(90.,10.,dist))*k*mix(1.,.42,smoothstep(150.,2600.,dist))*(.75+.6*uRain); vec3 wn2=normalize(vec3(-wv.x,1.,-wv.y));
-      vec3 deep=vec3(.006,.030,.042), sh=vec3(.045,.17,.16); vec3 c=mix(sh,deep,smoothstep(0.,11.,dep)); c=mix(vec3(.30,.27,.19),c,smoothstep(-.1,1.6,dep));
+      vec3 deep=vec3(.006,.030,.042), sh=uLevel>1.?vec3(.020,.052,.046):vec3(.045,.17,.16); vec3 c=mix(sh,deep,smoothstep(0.,11.,dep)); c=mix(vec3(.30,.27,.19),c,smoothstep(-.1,1.6,dep));
       float fo=texture2D(tNoise,xz*.06+wv*.1+vec2(t*.01)).r; float swash=dep+.55*sin(t*.55+xz.x*.02+xz.y*.017)+.3*(fo-.5); float foam=smoothstep(.95,.25,swash)*smoothstep(.38,.62,fo+.22*smoothstep(.7,.0,swash)); float br=smoothstep(.12,.0,abs(fract(dep*.16-t*.09+fo*.3)-.5)-.02)*smoothstep(5.5,1.4,dep)*smoothstep(.2,1.2,dep)*(uLevel>1.?0.:1.); foam=max(foam,br*smoothstep(.45,.7,fo)*.7); foam*=uLevel>1.?.25:1.; c=mix(c,vec3(.72,.76,.78),clamp(foam,0.,1.)); diffuseColor.rgb=c; R=mix(mix(.05,.16,smoothstep(200.,3000.,dist)),.8,foam); if(dep<-.6)discard;`,
     fn: `normal=normalize(mat3(viewMatrix)*wn2); { float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),5.); gRefl=(1.-clamp(foam,0.,1.))*(.03+.97*fr); }`,
+    // the mirrored picture, pulled about by the ripples and stretched towards the viewer as on real water
+    fe: /* glsl */`if(uMirY.y>.5&&abs(uLevel-uMirY.x)<.3){ vec4 m=uMirM*vec4(wP.x,uLevel,wP.z,1.); vec2 u=m.xy/m.w*.5+.5; vec3 vw=cameraPosition-wP; float D=length(vw); vw/=D; vec2 fw=normalize(vw.xz+1e-5),tl=vec2(dot(wn2.xz,vec2(-fw.y,fw.x))*(.10+.5*vw.y),dot(wn2.xz,fw)); vec2 of=tl*vec2(.55,.8)*mix(1.,.45,smoothstep(60.,900.,D)); float j=h21(gl_FragCoord.xy+mod(uFrame,64.)*3.7); vec3 r=vec3(0.); for(int i=0;i<4;i++){ vec2 q=u+of*(.35+.4*(float(i)+j)); r+=texture2D(tMir,clamp(q,vec2(.002),vec2(.998))).rgb; } r*=.25;
+      float nv=clamp(dot(wn2,vw),.03,1.),f5=.02+.98*pow(1.-nv,4.4); reflectedLight.indirectSpecular=r*f5*(1.-clamp(foam,0.,1.)); gRefl=0.; } else if(uLevel>1.)reflectedLight.indirectSpecular*=.5;`,
   });
 }

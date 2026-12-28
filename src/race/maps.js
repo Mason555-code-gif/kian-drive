@@ -7,7 +7,7 @@ export const START = 60; // the start line sits this far along every road
 
 export const MAPS = {
   tokyo: {
-    name: 'Tokyo', when: 'Night', line: 'Elevated expressways, neon and the bay', hour: 21.6, weather: 'race', wet: 0.38, clouds: 0.35, fog: 1.15, glow: [0.0075, 0.0052, 0.0066], neon: 0.8, surf: 40, flow: 1, sound: 1,
+    name: 'Tokyo', when: 'Night', line: 'Elevated expressways, neon and the bay', hour: 21.6, weather: 'race', wet: 0.38, clouds: 0.35, fog: 1.15, glow: [0.0075, 0.0052, 0.0066], grade: { shade: [-0.002, 0.001, 0.012], tone: [1.05, 0.99, 0.95], sat: 1.14, con: 0.3 }, air: 1.15, neon: 0.8, surf: 40, flow: 1, sound: 1,
     tracks: [
       { id: 'inner', name: 'Inner Circle', kind: 'loop', hw: 6.4, r: 150, sm: 34, level: 2, about: 'A tight ring of two-lane expressway between the towers. Constant corners, no room for mistakes.',
         p: [[430, -1010, 15], [380, -1420, 12, 120], [40, -1640, 11, 170], [-330, -1560, 14, 110], [-700, -1790, 17, 130], [-1180, -1830, 19, 140], [-1560, -1500, 17, 150], [-1490, -1060, 13, 120], [-1760, -700, 15, 120], [-1620, -260, 20, 150], [-1130, -90, 22, 130], [-860, -330, 18, 90], [-420, -250, 14, 100], [-130, 70, 16, 120], [330, -60, 19, 130], [560, -520, 18, 160]] },
@@ -18,7 +18,7 @@ export const MAPS = {
     ],
   },
   shanghai: {
-    name: 'Shanghai', when: 'Night', line: 'River bridges and the tallest skyline in the game', hour: 20.9, weather: 'race', wet: 0.3, clouds: 0.3, fog: 1.35, glow: [0.0062, 0.0048, 0.0092], neon: 1.5, surf: 40, flow: 1, sound: 1,
+    name: 'Shanghai', when: 'Night', line: 'River bridges and the tallest skyline in the game', hour: 20.9, weather: 'race', wet: 0.3, clouds: 0.3, fog: 1.35, glow: [0.0062, 0.0048, 0.0092], grade: { shade: [0.002, -0.001, 0.016], tone: [1.02, 0.98, 1.04], sat: 1.18, con: 0.28 }, air: 1.2, neon: 1.5, surf: 40, flow: 1, sound: 1,
     tracks: [
       { id: 'twin', name: 'Twin Bridges', kind: 'loop', hw: 7.4, r: 260, sm: 50, level: 2, about: 'A lap around the river: over the north bridge, down the old bank, back over the south bridge.',
         p: [[1660, -500, 15], [1420, -1010, 17, 260], [820, -1290, 34], [-330, -1330, 48, 900], [-1020, -1300, 26, 260], [-1310, -850, 15, 230], [-1180, -300, 14, 260], [-1330, 260, 15, 220], [-1040, 760, 18, 240], [-430, 1110, 34, 400], [480, 1240, 48, 900], [1180, 1130, 26, 260], [1540, 640, 15, 240], [1420, 90, 14, 220]], spans: [{ near: [-360, -1330], len: 760, kind: 'stay', tint: 2, tower: 118 }, { near: [470, 1240], len: 760, kind: 'stay', tint: 3, tower: 118 }] },
@@ -29,7 +29,7 @@ export const MAPS = {
     ],
   },
   sanfran: {
-    name: 'San Francisco', when: 'Morning', line: 'The Golden Gate, the hills and the waterfront', hour: 8.15, weather: 'race', wet: 0, clouds: 0.34, fog: 1.7, glow: [0, 0, 0], tint: [1.35, 1.12, 0.92, 0], town: 0.9, surf: 41, flow: 0, sound: 0.6,
+    name: 'San Francisco', when: 'Morning', line: 'The Golden Gate, the hills and the waterfront', hour: 8.15, weather: 'race', wet: 0, clouds: 0.34, fog: 1.7, glow: [0, 0, 0], grade: { shade: [-0.003, 0.001, 0.009], tone: [1.05, 1.0, 0.92], sat: 1.12, con: 0.2 }, air: 1.5, tint: [1.35, 1.12, 0.92, 0], town: 0.9, surf: 41, flow: 0, sound: 0.6,
     tracks: [
       { id: 'gate', name: 'Golden Gate', kind: 'sprint', hw: 7, r: 260, sm: 46, level: 1, about: 'Headland curves with the bridge in view, then straight across it and down to the marina.',
         p: [[-620, -4060, 128], [-1050, -3960, 140, 240], [-1260, -3620, 146, 180], [-1640, -3560, 134, 190], [-1820, -3870, 118, 180], [-2260, -3840, 100, 190], [-2420, -3420, 84, 210], [-2060, -3020, 68, 240], [-2000, -2550, 60, 500], [-1960, -1360, 60, 500], [-1870, -1060, 47, 200], [-1540, -880, 34, 190], [-1330, -1090, 21, 150], [-930, -1130, 9, 220], [-420, -1236, 6.2, 260], [150, -1190, 6.2, 260], [640, -1262, 6.2]], spans: [{ near: [-1980, -1960], len: 1230, kind: 'susp', tint: 0, tower: 78 }] },
@@ -40,7 +40,7 @@ export const MAPS = {
     ],
   },
   swiss: {
-    name: 'Swiss Alps', when: 'Afternoon', line: 'Village, lake and a snowy pass in bright sun', hour: 14.3, weather: 'race', wet: 0, clouds: 0.22, fog: 0.62, glow: [0, 0, 0], tint: [0.92, 1.5, 0.8, 95], dry: true, surf: 42, flow: 0, sound: 0,
+    name: 'Swiss Alps', when: 'Afternoon', line: 'Village, lake and a snowy pass in bright sun', hour: 14.3, weather: 'race', wet: 0, clouds: 0.22, fog: 0.62, glow: [0, 0, 0], grade: { shade: [-0.006, -0.001, 0.012], tone: [1.035, 1.0, 0.96], sat: 1.16, con: 0.24 }, air: 0.5, tint: [0.92, 1.5, 0.8, 95], dry: true, surf: 42, flow: 0, sound: 0,
     tracks: [
       { id: 'lake', name: 'Lake Loop', kind: 'loop', hw: 5.4, r: 210, sm: 44, level: 1, about: 'Fast country road through the village and around the lake.',
         p: [[960, 1700, 148], [560, 1400, 153, 200], [40, 1450, 158, 220], [-420, 1240, 164, 200], [-980, 1420, 153, 230], [-1560, 1360, 160, 230], [-2160, 1520, 150, 220], [-2560, 1880, 151, 230], [-2480, 2420, 156, 200], [-2010, 2700, 168, 180], [-1500, 2580, 158, 170], [-1040, 2760, 170, 170], [-540, 2620, 160, 170], [-60, 2760, 168, 170], [330, 2480, 154, 170], [860, 2380, 149, 190], [1240, 2060, 148, 200]] },

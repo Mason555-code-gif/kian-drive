@@ -58,7 +58,7 @@ On foot, the left thumb is a joystick (push it to the edge to run), dragging any
 
 ## Graphics
 
-WebGL 2 through three.js, with physically based materials, a scattering atmosphere, cascaded shadows, ambient occlusion, screen-space ray-marched reflections, temporal anti-aliasing and bloom. This is not hardware ray tracing, which browsers do not offer. Each picture mode sets the resolution, shadow detail, view distance and which of these effects run. Settings shows the size being drawn and the frame rate.
+WebGL 2 through three.js, with procedural noise and relief on every surface, physically based roughness, a scattering atmosphere that also lights the scene, cascaded shadows that soften with distance, ambient occlusion, planar reflections in still water, screen-space reflections on wet roads, sunlight passing through leaves and snow, volumetric light around the sun and lamps, tyre smoke and snow powder, motion blur, temporal anti-aliasing, bloom and a colour grade for each map. Settings has a switch for each optional effect. This is not hardware ray tracing, which browsers do not offer. Each picture mode sets the resolution, shadow detail, view distance and which of these effects run. Settings shows the size being drawn and the frame rate.
 
 ## Layout
 

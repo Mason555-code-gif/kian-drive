@@ -21,6 +21,6 @@ export class Attract {
     const side = wide ? s.r * 0.17 : 0; c.lookAt(s.s.x - Math.cos(a) * side, s.y + s.look, s.s.z + Math.sin(a) * side); c.updateMatrixWorld();
   }
   tick(dt) {
-    const g = this.g; if (!this.shot) return; if (!this.busy) { this.t += dt; if (this.t > LEN) { this.cut(); return; } } this.place(); const T = { x: this.at.x, y: this.at.y, z: this.at.z, vx: 0, vz: 0, fx: 0, fz: 1, L: 0.1, W: 0.1 }; g.traffic.own = null; g.traffic.vis = g.crowd.vis = g.seen || (g.seen = (x, z, far) => g.inView(x, z, far)); g.traffic.update(dt, g.t, T); g.crowd.update(dt, T.x, T.z, null, g); g.fx.update(dt, g.lit); g.rain.update(g.wx.rain, [0, 0, 0], g.lit);
+    const g = this.g; if (!this.shot) return; if (!this.busy) { this.t += dt; if (this.t > LEN) { this.cut(); return; } } this.place(); const T = { x: this.at.x, y: this.at.y, z: this.at.z, vx: 0, vz: 0, fx: 0, fz: 1, L: 0.1, W: 0.1 }; g.traffic.own = null; g.traffic.vis = g.crowd.vis = g.seen || (g.seen = (x, z, far) => g.inView(x, z, far)); g.traffic.update(dt, g.t, T); g.crowd.update(dt, T.x, T.z, null, g); g.fx.update(dt, g.lit); g.rain.update(g.wx.rain, [0, 0, 0], g.lit); g.blow([0, 0, 0]);
   }
 }
