@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { std, G } from '../gfx/core.js';
 
 export const LANDFN = /* glsl */`
-uniform highp sampler2D tHeight; uniform sampler2D tBio, tLand; uniform vec4 uTint; uniform float uTown;
+uniform highp sampler2D tHeight; uniform sampler2D tBio, tLand; uniform vec4 uTint; uniform float uTown, uFold;
+// uFold: the rows south of the city's sea hold the outer island, 6.4 km further out (isle.js)
 float hTex(ivec2 p){ return texelFetch(tHeight, clamp(p,ivec2(0),ivec2(2047)), 0).r; }
-float hAt(vec2 xz){ vec2 f=(xz+5120.)/5.; ivec2 i=ivec2(floor(f)); f-=vec2(i); float a=hTex(i),b=hTex(i+ivec2(1,0)),c=hTex(i+ivec2(0,1)),d=hTex(i+ivec2(1,1)); return f.x>f.y? a+(b-a)*f.x+(d-b)*f.y : a+(d-c)*f.x+(c-a)*f.y; }
-vec2 mapUV(vec2 xz){ return (xz+5122.5)/10240.; }
+float hAt(vec2 xz){ if(uFold>.5&&xz.y>=3840.){ if(xz.y<10240.) return -60.; xz.y-=6400.; } vec2 f=(xz+5120.)/5.; ivec2 i=ivec2(floor(f)); f-=vec2(i); float a=hTex(i),b=hTex(i+ivec2(1,0)),c=hTex(i+ivec2(0,1)),d=hTex(i+ivec2(1,1)); return f.x>f.y? a+(b-a)*f.x+(d-b)*f.y : a+(d-c)*f.x+(c-a)*f.y; }
+vec2 mapUV(vec2 xz){ if(uFold>.5&&xz.y>=3840.) xz.y=max(xz.y-6400.,3835.); return (xz+5122.5)/10240.; }
 vec3 grassCol(vec2 xz){ float m=texture2D(tNoise,xz*.0021).b, n=texture2D(tNoise,xz*.013).r; vec3 g=mix(vec3(.052,.082,.021),vec3(.105,.118,.036),smoothstep(.3,.72,m)); return mix(g,vec3(.15,.135,.062),smoothstep(.56,.8,n*.6+m*.5)*.75)*uTint.rgb; }
 vec4 fieldCol(vec2 xz){ vec2 q=vec2(xz.x*.94+xz.y*.34,-xz.x*.34+xz.y*.94); q.x+=30.*sin(q.y*.003); vec2 c=q/vec2(190.,140.); vec2 i=floor(c),f=fract(c); float h=h21(i); float e=min(min(f.x,1.-f.x)*190.,min(f.y,1.-f.y)*140.); vec3 col=h<.24?vec3(.27,.205,.078):h<.42?vec3(.075,.11,.026):h<.56?vec3(.105,.068,.04):h<.72?vec3(.33,.28,.045):h<.86?vec3(.10,.125,.035):vec3(.19,.17,.07); float r=h<.5?q.x:q.y; col*=.82+.18*smoothstep(-.6,.6,sin(r*2.6))*(h<.86?1.:0.)+.0; return vec4(mix(vec3(.05,.068,.02),col,smoothstep(1.4,2.6,e)),e); }
 `;
@@ -70,7 +71,7 @@ export function groundMaterial() {
           float jn=1.; if(d0<4.9||d1<4.9)jn=0.;
           if(ty<1.5){ yel=cov(lat,.07,ax)*dash(s,9.,4.5,as)*jn; pm=max(pm,cov(al-4.75,.05,ax)*dash(s,6.6,6.6,as)*jn*.8); pm=max(pm,cov(al-5.8,1.1,ax)*dash(s,6.6,.1,as)*jn*.8); }
           else if(ty<2.5){ yel=max(cov(al-1.42,.07,ax),cov(al-1.12,.07,ax)*0.)*jn; float dg=mod(s+al*sign(lat)*1.,4.); yel=max(yel,cov(dg-2.,.12,(ax+as))*step(al,1.4)*jn*.85); pm=max(pm,cov(al-4.9,.07,ax)*dash(s,9.,3.2,as)*jn); pm=max(pm,cov(al-8.35,.06,ax)*jn); if(d0<16.&&lat<0.||d1<16.&&lat>0.)pm=max(pm,cov(al-4.9,.07,ax)*jn); }
-          else if(ty<3.5){ yel=cov(al-1.32,.08,ax); pm=max(pm,cov(al-5.35,.08,ax)*dash(s,12.,4.,as)); pm=max(pm,cov(al-9.2,.1,ax)*(1.-fl)); c*=mix(1.,.86,step(9.3,al)); }
+          else if(ty<3.5){ yel=cov(al-1.32,.08,ax); pm=max(pm,cov(al-5.35,.08,ax)*dash(s,12.,4.,as)); pm=max(pm,cov(al-9.2,.1,ax)*(fl>1.5?1.:1.-fl)); if(fl>1.5)yel=max(yel,cov(mod(s+lat*1.4,9.)-4.5,.32,as+ax)*step(al,1.24)*.8); c*=mix(1.,.86,step(9.3,al)); }
           else if(ty<4.5){ yel=max(cov(al-.12,.055,ax)*step(.45,fract(s/420.)),cov(lat,.06,ax)*dash(s,10.,4.,as)*step(fract(s/420.),.45))*open; pm=cov(al-4.05,.06,ax)*open; }
           else if(ty<5.5){ pm=cov(al-5.95,.08,ax); float kb=step(.5,fract(s/3.)); if(al>6.08){ c=mix(vec3(.42,.035,.03),vec3(.55),kb)*(.7+.4*n0.r); pm=0.; } c*=1.-.28*smoothstep(3.4,0.,abs(lat+1.5*sin(s*.011)))*n1.r; float fd=abs(s-1.); }
           else if(ty<6.5){ pm=cov(lat,.45,ax)*dash(s,50.,30.,as)*step(60.,s)*step(60.,len-s); pm=max(pm,cov(al-21.,.45,ax)); float e=min(s,len-s); if(e<48.&&e>12.)pm=max(pm,step(.45,fract(al/3.))*step(al,20.)*step(1.5,al)); if(e>150.&&e<178.)pm=max(pm,cov(al-8.,2.,ax)); c*=1.-.5*smoothstep(12.,3.,al)*smoothstep(420.,120.,e)*n1.r; }
@@ -167,7 +168,7 @@ export function waterMaterial(water) {
   return std({ roughness: 0.06, metalness: 0, color: 0x061a22 }, {
     uniforms: { tWater: { value: water }, uLevel: { value: 0 } }, vp: LANDFN, fp: LANDFN + `uniform sampler2D tWater,tMir; uniform mat4 uMirM; uniform vec2 uMirY; uniform float uLevel;`,
     fm: /* glsl */`
-      vec2 xz=wP.xz; float dist=distance(wP,cameraPosition); float dep=uLevel-hAt(clamp(xz,vec2(-5110.),vec2(5110.))); if(max(abs(xz.x),abs(xz.y))>5100.)dep=60.; float t=uTime;
+      vec2 xz=wP.xz; float dist=distance(wP,cameraPosition); float dep=uLevel-hAt(xz); if(abs(xz.x)>5100.||xz.y<-5100.||xz.y>(uFold>.5?11500.:5100.))dep=60.; float t=uTime;
       vec2 a=texture2D(tWater,xz*.021+vec2(t*.011,t*.006)).xy-.5, b=texture2D(tWater,xz*.057-vec2(t*.013,-t*.017)).xy-.5, c2=texture2D(tWater,xz*.0043+vec2(-t*.0021,t*.0016)).xy-.5, e=texture2D(tWater,xz*.23+vec2(t*.05,t*.03)).xy-.5; float k=mix(.35,1.,smoothstep(0.,9.,dep))*(uLevel>1.?.4:1.);
       vec2 wv=(a*.55+b*.38+c2*.75+e*.18*smoothstep(90.,10.,dist))*k*mix(1.,.42,smoothstep(150.,2600.,dist))*(.75+.6*uRain); vec3 wn2=normalize(vec3(-wv.x,1.,-wv.y));
       vec3 deep=vec3(.006,.030,.042), sh=uLevel>1.?vec3(.020,.052,.046):vec3(.045,.17,.16); vec3 c=mix(sh,deep,smoothstep(0.,11.,dep)); c=mix(vec3(.30,.27,.19),c,smoothstep(-.1,1.6,dep));

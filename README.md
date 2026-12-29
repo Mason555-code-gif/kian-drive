@@ -16,14 +16,15 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 
 - **Loading screen**: pictures taken in the game, the menu song from your first tap or key press (browsers keep a page silent until then), and a full-width visualiser that is also the progress bar.
 - **Main menu**: Freeroam, Racing, Garage, Settings and your account, with menu music and a visualiser that follows it. The Main menu button brings you back from anywhere in the game.
-- **Racing**: time trials on four maps with three tracks each: Tokyo at night, Shanghai at night, San Francisco in the morning and the Swiss Alps in the afternoon. You race your own best time, shown as a ghost car. Use a car from your garage or a loan car. Online racing is shown but locked, for a later version.
+- **Racing**: time trials on four maps with three tracks each: Tokyo at night, Shanghai at night, San Francisco in the morning and the Swiss Alps in the afternoon. You race your own best time, shown as a ghost car. Use a car from your garage or a loan car. The pause menu can swap the car or modify it, which restarts the race. Online racing is shown but locked, for a later version.
 - **Accounts**: register and log in with a username and password to keep your cars, their mods, money and race times. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) to turn on online accounts; until then each account lives on the device it was made on.
 - **Four picture modes**: Low (for phones), Medium, High and Premium. The game asks once on each device and you can change it later in Settings.
 - **The city of Kian**, in the centre of a map 10.24 km on each side, made of districts with different street patterns, landmarks and large parks, then a smaller ring of countryside with four towns, a mountain pass, a race circuit and an airfield. Working traffic lights, traffic, parked cars and pedestrians.
+- **Longreach Bridge and Velocity Island**: a 6.7 km sea crossing, about a minute at 200 km/h on the speedometer, to an island ringed by a wide 11.9 km banked speed loop with no traffic. Each flying lap shows its time and top speed.
 - **Places to go inside**: 20 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
 - **27 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip.
-- **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts, tuning) and Garage.
+- **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
 - **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
 - Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
@@ -46,20 +47,25 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | Z X J | Left, right, hazard lights |
 | Q E | Shift down, up (manual) |
 | Shift | Nitrous in the car (fit it under Cars, Modify, Parts), run on foot |
+| Shift twice | Ultraboost: with a full tank, twice the push and the tank empties three times as fast |
 | E, Q | Fly up, down (Tesla Roadster only, not in races) |
 | N, P | Skip an hour, frame rate readout |
 
+### Speed
+
+Everything the player reads, speeds and road distances alike, is half the simulation's own number, because that is how fast the driving feels. `src/game/units.js` holds the scale. Lengths in this file and speeds in `tools` are the simulation's own.
+
 ### Drifting
 
-Hold the handbrake and steer: the steering sets how far the tail comes out. Let go of the handbrake and the tyres grip again within about half a second. With Driving help set to Off the handbrake is unassisted and will spin the car.
+Hold the handbrake and steer: the steering sets how far the tail comes out, and it comes out further the faster the car is going. Let go of the handbrake and the tyres grip again within about half a second. With Driving help set to Off the handbrake is unassisted and will spin the car.
 
 ### Flying
 
-The Tesla Roadster has cold-gas thrusters in place of nitrous: compressed nitrogen blown through ten nozzles. Shift boosts. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground.
+The Tesla Roadster has cold-gas thrusters in place of nitrous: compressed nitrogen blown through ten nozzles. Shift boosts. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground. On an empty tank E and Q still work, but there is no boost.
 
 ### On a phone
 
-On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, or slide up from Gas), with Get out, radio, camera, reset, horn and turn-over above. The Roadster adds Up and Down. Tap the radar for the full map.
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, slide up from Gas, or tap it twice on a full tank for the ultraboost), with Get out, radio, camera, reset, horn and turn-over above. The Roadster adds Up and Down. Tap the radar for the full map.
 
 `?touch` in the address forces the phone layout on a computer.
 

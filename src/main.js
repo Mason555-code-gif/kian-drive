@@ -17,6 +17,8 @@ import { askQuality } from './ui/quality.js';
 import { RaceWindow, RaceLoad, RaceHud, RacePause, RaceResult } from './ui/race.js';
 import { load } from './ui/load.js';
 import { h } from './ui/dom.js';
+import { clock } from './race/race.js';
+import { pace, unit } from './game/units.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), prof = new Profile(), snd = new Sound(), game = new Game(canvas, prof, snd), Q = new URLSearchParams(location.search), music = new Music(snd, () => prof.set), acct = new Account(prof); snd.vol = prof.set.vol; snd.setMix(prof.set.engine, prof.set.fx); game.debug = Q.has('debug'); if (PRESETS[Q.get('q')]) prof.tryQuality(Q.get('q'));
 // where the player is: 'boot' while loading, 'home' on the main menu, 'play' in the city, 'race' on a racing map
@@ -90,6 +92,7 @@ function bindInput() {
 }
 function touch() { if (!TOUCH || pad) return; pad = hud.pad = new Touch(game, action); hud.el.prepend(pad.el); }
 function events() {
+  game.on('lap', (q) => { const mph = prof.set.units === 'mph'; if (q) hud.points(clock(q.t), `${q.best ? 'Best lap' : 'Lap'}, top speed ${Math.round(pace(q.top, mph))} ${unit(mph)}`, 6000); else hud.points('Lap started', 'Velocity Loop', 1600); });
   game.on('race', raceEvent); game.on('ultra', () => { hud.points('Ultraboost', 'The whole tank at once', 1300); prof.set.ultra = 9; prof.save(); });
   game.on('action', action); game.on('need', (n) => { hud.tip(!n ? '' : TOUCH ? `Tap the lit button to ${n === 'over' ? 'turn your car over' : 'free your car'}` : `Press V to ${n === 'over' ? 'turn your car over' : 'free your car'}`); if (pad) pad.need(n); }); game.on('toast', (t) => hud.toast(t)); game.on('mode', (m) => { hud.mode(m); tune(); if (m === 'drive' && !moving && game.veh && game.veh.st.nos && (prof.set.ultra || 0) < 3) { prof.set.ultra = (prof.set.ultra || 0) + 1; hud.toast(TOUCH ? `Tap ${game.veh.ev ? 'Boost' : 'Nitro'} twice on a full tank for an ultraboost` : 'Tap Shift twice on a full tank for an ultraboost', 4600); } if (pad) pad.mode(m); if (m === 'drive' && document.pointerLockElement) document.exitPointerLock(); }); game.on('busy', (b) => (hud.busy.hidden = !b)); game.on('room', (v) => { if (v) { hud.place(v.t === 'dealer' ? `${v.name} dealership` : v.name, false); if (game.mode === 'foot') snd.door(); } }); game.on('loading', (b) => { hud.busy.textContent = b ? 'Travelling' : 'Rolling your car out'; hud.busy.hidden = !b; }); game.on('area', (n, first) => { hud.place(n, first, 2500); if (first) { hud.reward(2500, 'discovery'); snd.chime(); } }); game.on('spawned', (e) => { hud.toast(TOUCH ? 'Walk up to your car and tap Get in' : 'Walk up to your car and press F', 3600); void e; });
   game.on('drift', (p) => { const best = p > (prof.d.best.drift || 0); if (best) prof.d.best.drift = p; hud.points(`+${p.toLocaleString('en-US')}`, best ? 'Best drift yet' : 'Drift', 1800); hud.reward(p, 'drift'); }); game.on('miss', () => { hud.points('+150', 'Near miss', 1300); hud.reward(150, 'near miss'); }); game.on('air', (t) => { if (t > 0.7 && !game.race) { const p = Math.round(t * 400); hud.points(`+${p}`, `${t.toFixed(1)} s of air`, 1500); hud.reward(p, 'air time'); } }); game.on('crash', () => { if (game.drift && game.drift.live) { game.drift.p = 0; } });

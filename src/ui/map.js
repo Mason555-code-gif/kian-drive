@@ -3,11 +3,14 @@ import { h, ICON, clear } from './dom.js';
 import { clamp } from '../math.js';
 import { HALF, WORLD, LAKE, CIRCUIT, AIRFIELD, BAY } from '../world/plan.js';
 import { DISTRICTS } from '../world/world.js';
+import { ISLE } from '../world/isle.js';
 import { VN } from '../world/venues.js';
 import { LMAX, TILE } from '../world/sat.js';
 import { away as far } from '../game/units.js';
 
-const KEEP = 76, SEA = '#17415a'; // tiles held in memory
+const KEEP = 76, SEA = '#17415a', SOUTH = ISLE.z1 + 120; // tiles held in memory; the outer island carries the map on past the main square
+// Nothing but water, so no picture is needed
+const sea = (X, Z, S) => Z >= SOUTH || (Z >= HALF && Z + S <= ISLE.z0 && (X > 700 || X + S < -700));
 // Streams satellite tiles from the world worker and keeps the recently used ones.
 export class Satellite {
   constructor(game) { this.g = game; this.m = new Map(); this.busy = 0; this.t = 0; this.want = []; this.fns = new Set(); this.get(0, 0, 0); }
@@ -21,8 +24,8 @@ export class Satellite {
   // Draw everything visible within radius R of (cx,cz). The context is already in world metres; ppm = device pixels per metre.
   draw(x, cx, cz, rx, rz, ppm) {
     this.t++; const L = clamp(Math.ceil(Math.log2((WORLD * ppm) / TILE) - 0.45), 0, LMAX), S = WORLD / (1 << L), n = 1 << L, e = 0.6 / ppm; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'medium';
-    for (let j = Math.max(0, Math.floor((cz - rz + HALF) / S)); j <= Math.min(n - 1, Math.floor((cz + rz + HALF) / S)); j++) for (let i = Math.max(0, Math.floor((cx - rx + HALF) / S)); i <= Math.min(n - 1, Math.floor((cx + rx + HALF) / S)); i++) {
-      const X = -HALF + i * S, Z = -HALF + j * S, b = this.get(L, i, j); if (b) { x.drawImage(b, X, Z, S + e, S + e); continue; }
+    for (let j = Math.max(0, Math.floor((cz - rz + HALF) / S)); j <= Math.min(2 * n - 1, Math.floor((cz + rz + HALF) / S)); j++) for (let i = Math.max(0, Math.floor((cx - rx + HALF) / S)); i <= Math.min(n - 1, Math.floor((cx + rx + HALF) / S)); i++) {
+      const X = -HALF + i * S, Z = -HALF + j * S; if (sea(X, Z, S)) continue; const b = this.get(L, i, j); if (b) { x.drawImage(b, X, Z, S + e, S + e); continue; }
       for (let q = 1; q <= L; q++) { const a = this.m.get(this.key(L - q, i >> q, j >> q)); if (!a || !a.b) continue; a.t = this.t; const w = TILE / (1 << q); x.drawImage(a.b, (i - ((i >> q) << q)) * w, (j - ((j >> q) << q)) * w, w, w, X, Z, S + e, S + e); break; }
     } this.pump(cx, cz);
   }
@@ -58,7 +61,7 @@ export class MiniMap {
     const r = drv && g.veh.road, nm = (r && r.line >= 0 && r.name) || g.place || '', t = g.way && g.routeLen ? `${far(g.routeLen)} to go` : nm; if (t !== this.t) this.name.textContent = this.t = t;
   }
 }
-const REGIONS = [['Kian Ring', 0, -2990], ['Mallory Bay Bridge', BAY.x, 1690], ['Halden Circuit', CIRCUIT.x - 60, CIRCUIT.z], ['Kestrel Airfield', AIRFIELD.x, AIRFIELD.z + 175], ['Mount Halden', -560, -3760], ['Mirror Lake', LAKE.x + 520, LAKE.z + 120]];
+const REGIONS = [['Kian Ring', 0, -2990], ['Mallory Bay Bridge', BAY.x, 1690], ['Halden Circuit', CIRCUIT.x - 60, CIRCUIT.z], ['Kestrel Airfield', AIRFIELD.x, AIRFIELD.z + 175], ['Mount Halden', -560, -3760], ['Mirror Lake', LAKE.x + 520, LAKE.z + 120], [ISLE.bridge, 230, 5000], [ISLE.name, 150, ISLE.z - ISLE.R, 4]];
 const SETS = { areas: 'Areas', sights: 'Landmarks', dealer: 'Dealerships', stops: 'Shops, fuel, mods' };
 export class BigMap {
   constructor(game, sat, mini, api) {
@@ -69,14 +72,15 @@ export class BigMap {
     c.addEventListener('pointermove', (e) => { const p = pts.get(e.pointerId); if (!p) { const q = this.hit(...rel(e)); if (q !== this.hov) { this.hov = q; c.style.cursor = q ? 'pointer' : ''; this.draw(); } return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; moved += 9; } this.move(-dx / pts.size, -dy / pts.size); });
     const up = (e) => { if (!pts.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointerup' && !pts.size && moved < 7) this.click(...rel(e)); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', (e) => { e.preventDefault(); this.anim = null; this.zoomAt(Math.exp(-clamp(e.deltaY, -240, 240) * 0.0016), ...rel(e)); }, { passive: false });
     const K = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Equal: '+', NumpadAdd: '+', Minus: '-', NumpadSubtract: '-' }; addEventListener('keydown', (e) => { const q = K[e.code]; if (this.el.hidden || !q || e.ctrlKey || e.metaKey) return; e.preventDefault(); if (!this.keys.size) requestAnimationFrame((t) => this.glide(t, t)); this.keys.add(q); }); addEventListener('keyup', (e) => this.keys.delete(K[e.code])); addEventListener('blur', () => this.keys.clear());
-    const w = game.world, o = [0, 0], G = w.grids[0]; this.areas = [...DISTRICTS.map((d) => { G.toWorld(d[1], d[2] - (d[1] || d[2] ? 0 : 190), o); return [d[0], o[0], o[1], d[0] === 'Downtown Kian' ? 2 : 1]; }), ...w.quarters.map((q) => [...q, 3]), ...w.grids.slice(1).map((g) => [g.name, g.cx, g.cz, 1]), ...REGIONS.map((r) => [...r, 0])]; sat.fns.add(() => { if (!this.el.hidden) this.queue(); });
+    const w = game.world, o = [0, 0], G = w.grids[0]; this.areas = [...DISTRICTS.map((d) => { G.toWorld(d[1], d[2] - (d[1] || d[2] ? 0 : 190), o); return [d[0], o[0], o[1], d[0] === 'Downtown Kian' ? 2 : 1]; }), ...w.quarters.map((q) => [...q, 3]), ...w.grids.slice(1).map((g) => [g.name, g.cx, g.cz, 1]), ...REGIONS.map((r) => [r[0], r[1], r[2], r[3] || 0])]; sat.fns.add(() => { if (!this.el.hidden) this.queue(); });
   }
   size() { return [this.c.clientWidth || innerWidth, this.c.clientHeight || innerHeight]; }
   at(px, py) { const [w, q] = this.size(); return [this.x + (px - w / 2) / this.k, this.z + (py - q / 2) / this.k]; }
-  lim() { const [w, q] = this.size(); this.k = clamp(this.k, Math.min(w, q) / (WORLD * 1.02), 2.6); this.x = clamp(this.x, -HALF, HALF); this.z = clamp(this.z, -HALF, HALF); }
+  // The further out the map is zoomed, the closer the view keeps to the middle; right out, the city and the island are both in it
+  lim() { const [w, q] = this.size(); this.k = clamp(this.k, Math.min(w / (WORLD * 1.02), q / ((HALF + SOUTH) * 1.02)), 2.6); const in1 = (v, lo, hi, half) => { const m = half * clamp((half * 4) / (hi - lo) - 1, 0, 1); return lo + m > hi - m ? (lo + hi) / 2 : clamp(v, lo + m, hi - m); }; this.x = in1(this.x, -HALF, HALF, w / this.k / 2); this.z = in1(this.z, -HALF, SOUTH, q / this.k / 2); }
   move(dx, dy) { this.x += dx / this.k; this.z += dy / this.k; this.lim(); this.queue(); }
   zoomAt(f, px, py) { const a = this.at(px, py); this.k *= f; this.lim(); const b = this.at(px, py); this.x += a[0] - b[0]; this.z += a[1] - b[1]; this.lim(); this.queue(); }
-  zoomBy(f) { this.fly(this.x, this.z, clamp(this.k * f, 0.05, 2.6)); }
+  zoomBy(f) { this.fly(this.x, this.z, clamp(this.k * f, 0.02, 2.6)); }
   queue() { if (this.q) return; this.q = requestAnimationFrame(() => { this.q = 0; if (!this.el.hidden) this.draw(); }); }
   glide(t, l) { if (!this.keys.size || this.el.hidden) { this.keys.clear(); return; } const s = Math.min(50, t - l) * 0.75, K = this.keys, [w, q] = this.size(); this.anim = null; if (K.has('+')) this.zoomAt(1 + s * 0.0022, w / 2, q / 2); if (K.has('-')) this.zoomAt(1 / (1 + s * 0.0022), w / 2, q / 2); this.move(((K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0)) * s, ((K.has('d') ? 1 : 0) - (K.has('u') ? 1 : 0)) * s); requestAnimationFrame((n) => this.glide(n, t)); }
   // Animated camera move
@@ -88,7 +92,7 @@ export class BigMap {
   hit(px, py) { const [w, q] = this.size(); let b = null, bd = 15; for (const v of [...this.g.world.venues.list, ...this.g.world.sights]) { if (!this.shown(v)) continue; const d = Math.hypot((v.x - this.x) * this.k + w / 2 - px, (v.z - this.z) * this.k + q / 2 - py); if (d < bd) { bd = d; b = v; } } return b; }
   click(px, py) { const g = this.g, W = g.way, [w, q] = this.size(); if (W && Math.hypot((W.x - this.x) * this.k + w / 2 - px, (W.z - this.z) * this.k + q / 2 - 12 - py) < 17) { g.setWay(); this.dest = ''; this.panel(); this.draw(); return; } const v = this.hit(px, py), p = v ? [v.x, v.z] : this.at(px, py); this.pick(p[0], p[1], v && this.title(v)); }
   title(v) { return v.t === 'dealer' ? `${v.name} dealership` : v.name; }
-  pick(x, z, name, fly) { const g = this.g; x = clamp(x, -HALF, HALF); z = clamp(z, -HALF, HALF); const n = g.nearest(x, z, 2500); if (!n) { this.api.toast('No road near that spot'); return; } g.setWay(n.x, n.z); this.dest = name || g.world.place(n.x, n.z); g.snd.click(); this.panel(); if (fly) this.fly(n.x, n.z, Math.max(this.k, 0.42)); else this.draw(); }
+  pick(x, z, name, fly) { const g = this.g; x = clamp(x, -HALF, HALF); z = clamp(z, -HALF, SOUTH); const n = g.nearest(x, z, 2500); if (!n) { this.api.toast('No road near that spot'); return; } g.setWay(n.x, n.z); this.dest = name || g.world.place(n.x, n.z); g.snd.click(); this.panel(); if (fly) this.fly(n.x, n.z, Math.max(this.k, 0.42)); else this.draw(); }
   panel() {
     const s = clear(this.side), g = this.g, W = g.way; if (W) { const f = g.focus(), R = g.route; let l = 0; if (R) for (let i = 1; i < R.length; i++) l += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); s.append(h('h3', {}, this.dest || g.world.place(W.x, W.z)), h('p', {}, R ? `${far(l)} by road` : `${far(Math.hypot(W.x - f.x, W.z - f.z))} in a straight line`), h('button.sign-btn', { onclick: () => this.api.close() }, 'Follow route'), h('div.two', {}, h('button.btn', { onclick: () => { const { x, z } = W; g.setWay(); this.api.close(); g.travel(x, z); } }, 'Fast travel'), h('button.btn', { onclick: () => { g.setWay(); this.dest = ''; this.panel(); this.draw(); } }, 'Clear'))); }
     s.append(h('div.segs.tabsm', { role: 'group', 'aria-label': 'Kinds of place' }, Object.keys(SETS).map((k) => h('button.chip', { 'aria-pressed': String(k === this.set), onclick: () => { this.set = k; this.panel(); } }, SETS[k])))); const go = (n, x, z) => h('button.chip', { 'aria-pressed': String(!!W && this.dest === n), onclick: () => this.pick(x, z, n, true) }, n), L = g.world.venues.list, f = g.focus(), near = (t) => L.filter((v) => v.t === t).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, 2);

@@ -13,7 +13,7 @@ const NONE = { update() {}, live: [], near: null, inside: () => null, point: () 
 export class RaceWorld extends World {
   constructor(main, map, track) { super(main.r, main.scene); this.main = main; this.M = MAPS[map]; this.track = track; this.race = true; this.conifer = map === 'swiss' ? 0.55 : map === 'sanfran' ? 0.2 : 0; }
   async load(progress) {
-    const main = this.main, P = await this.begin({ t: 'race', map: this.M.id, track: this.track }, progress); if (this.dead) return; this.keep = ['tHeight', 'tBio', 'tLand', 'tLamp'].map((k) => [k, G[k].value]);
+    const main = this.main, P = await this.begin({ t: 'race', map: this.M.id, track: this.track }, progress); if (this.dead) return; this.keep = ['tHeight', 'tBio', 'tLand', 'tLamp', 'uFold'].map((k) => [k, G[k].value]);
     this.adopt(P, main.terrain.mesh.material); this.gmat = main.gmat; this.bmat = main.bmat; this.pmat = main.pmat; this.wmat = main.wmat;
     this.ocean = new THREE.Mesh(main.ocean.geometry, this.wmat); this.ocean.scale.setScalar(15000); this.ocean.frustumCulled = false; this.ocean.renderOrder = 2; this.ocean.visible = !this.M.dry; this.ocean.userData.level = 0; this.waters = this.M.dry ? [] : [this.ocean]; this.root.add(this.ocean);
     if (P.lake) { const w = P.lake, m = waterMaterial(main.tex.water), oc = m.onBeforeCompile; m.onBeforeCompile = (s) => { oc(s); s.uniforms.uLevel = { value: w.y }; }; const g = new THREE.CircleGeometry(1, 64); g.rotateX(-Math.PI / 2); this.lake = new THREE.Mesh(g, m); this.lake.position.set(w.x, w.y, w.z); this.lake.scale.set(w.rx * 1.2, 1, w.rz * 1.2); this.lake.userData.level = w.y; this.lake.renderOrder = 2; this.waters.push(this.lake); this.root.add(this.lake); }

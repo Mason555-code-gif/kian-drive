@@ -13,6 +13,7 @@ import { roofsOf } from './mesh.js';
 import { shopSigns } from './signs.js';
 import { SatPainter, TILE } from './sat.js';
 import { siteChunks, lakeShape } from './sitemesh.js';
+import { ISLE, DEEP } from './isle.js';
 import { clamp, lerp } from '../math.js';
 
 const BS = 11, HC = 24;
@@ -32,10 +33,10 @@ export class World {
     this.worker.onmessage = (e) => { const m = e.data, f = this.wait.get(m.id); this.wait.delete(m.id); if (f) f(m.g); }; return P;
   }
   adopt(P, mat) {
-    this.P = P; this.H = P.H; this.bio = P.bio; this.grids = P.grids.map((g) => new Grid(g)); this.lines = P.lines; this.graph = P.graph; this.B = P.buildings;
+    this.P = P; this.H = P.H; this.isle = P.isle || null; G.uFold.value = P.isle ? 1 : 0; this.bio = P.bio; this.grids = P.grids.map((g) => new Grid(g)); this.lines = P.lines; this.graph = P.graph; this.B = P.buildings;
     const dt = (d, f, t, lin) => { const x = new THREE.DataTexture(d, N, N, f, t); x.minFilter = lin ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; x.magFilter = lin ? THREE.LinearFilter : THREE.NearestFilter; x.generateMipmaps = !!lin; x.needsUpdate = true; return x; };
     G.tHeight.value = dt(P.H, THREE.RedFormat, THREE.FloatType); G.tBio.value = dt(P.bio, THREE.RGBAFormat, THREE.UnsignedByteType, true); G.tLand.value = dt(P.land, THREE.RGBAFormat, THREE.UnsignedByteType, true);
-    this.terrain = new Terrain(P.mm, mat); this.root.add(this.terrain.mesh);
+    this.terrain = new Terrain(P.mm, mat, this.isle); this.root.add(this.terrain.mesh);
   }
   // Step aside while a racing map is shown: free streamed meshes and texture copies, both come back on their own
   rest(on) { this.root.visible = !on; if (on) { for (const it of this.items) { it.m.forEach((m) => { if (m) { this.root.remove(m); m.geometry.dispose(); } }); it.m = []; it.st = it.st.map((s) => (s === 1 ? 1 : 0)); } for (const k of ['tHeight', 'tBio', 'tLand']) if (G[k].value) G[k].value.dispose(); } else this.tick = 5; }
@@ -98,6 +99,7 @@ export class World {
 
   // ---------------------------------------------------------------- queries
   heightAt(x, z) {
+    if (this.isle && z >= ISLE.cut) { if (z < ISLE.z0) return DEEP; z -= ISLE.shift; }
     const fx = clamp((x + HALF) / CELL, 0, N - 1.001), fz = clamp((z + HALF) / CELL, 0, N - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i, H = this.H, a = H[k], d = H[k + N + 1];
     return u > v ? a + (H[k + 1] - a) * u + (d - H[k + 1]) * v : a + (d - H[k + N]) * u + (H[k + N] - a) * v;
   }
@@ -109,7 +111,7 @@ export class World {
     const s = this.s || (this.s = {}); s.y = this.heightAt(x, z); s.type = 'dirt'; s.lake = 0; s.line = -1; s.rail = 0; s.grid = -1; const top = yRef + 1.1;
     for (const g of this.grids) { const dx = x - g.cx, dz = z - g.cz, R = g.R || (g.R = Math.hypot(g.uR, g.vR) + 200); if (dx * dx + dz * dz > R * R) continue; g.toUV(x, z, this.o); const k = g.surf(this.o[0], this.o[1]); if (k === 3) { s.type = 'water'; s.lake = 1; s.grid = g.id; } else if (k && g.outY > s.y - 1.2) { s.y = g.outY; s.grid = g.id; s.type = k === 1 ? 'road' : g.outG ? 'grass' : 'walk'; } }
     const e = this.ri.get(Math.floor((z + HALF) / this.rs) * this.rw + Math.floor((x + HALF) / this.rs));
-    if (e) { let bd = 1e9, bl = -1, by = 0; const y0 = s.y, t0 = s.type; for (let q = 0; q < e.length; q += 2) { const L = this.lines[e[q]], n = L.p.length / 4, i = e[q + 1], a = i * 4, b = ((i + 1) % n) * 4, P = L.p, dx = P[b] - P[a], dz = P[b + 2] - P[a + 2], l2 = dx * dx + dz * dz; let t = ((x - P[a]) * dx + (z - P[a + 2]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - P[a] - dx * t, ez = z - P[a + 2] - dz * t, d = Math.hypot(ex, ez), yl = lerp(P[a + 1], P[b + 1], t), y = L.race && L.race.street ? this.grids[0].roadB(x, z, yl) : yl; if (d > L.hw + 2.6 || y > top) continue; const over = d - L.hw, yy = over > 0 && !(L.br[i] & 1) ? y - over * 0.365 : y; const same = bl === e[q] && Math.abs(y - by) < 1.5, on = bl >= 0 && bd <= 0, over2 = on && over <= 0 && y > by + 1.5; /* along one road the nearest stretch always wins, uphill or down; where decks cross, the upper one does */ if (on && y < by - 1.5) continue; if (over2 || (d - L.hw < bd && (same || ((yy > s.y - 0.05 || s.type === 'dirt') && yy >= s.y - 0.5)))) { if (same || over2) { s.y = y0; s.type = t0; } bd = d - L.hw; bl = e[q]; by = y; const lat = (ex * -dz + ez * dx) / Math.sqrt(l2); if (yy > s.y || over <= 0) { s.y = Math.max(yy, over <= 0 ? yy : s.y); s.type = over <= 0 ? 'road' : 'gravel'; } s.line = e[q]; s.i = i; s.lat = lat; s.t = t; s.rail = L.br[i] & L.br[(i + 1) % n]; s.hw = L.hw; const l = Math.sqrt(l2); s.rx = -dz / l; s.rz = dx / l; s.name = L.name; s.cls = L.cls; } } }
+    if (e) { let bd = 1e9, bl = -1, by = 0; const y0 = s.y, t0 = s.type; for (let q = 0; q < e.length; q += 2) { const L = this.lines[e[q]], n = L.p.length / 4, i = e[q + 1], a = i * 4, b = ((i + 1) % n) * 4, P = L.p, dx = P[b] - P[a], dz = P[b + 2] - P[a + 2], l2 = dx * dx + dz * dz; let t = ((x - P[a]) * dx + (z - P[a + 2]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - P[a] - dx * t, ez = z - P[a + 2] - dz * t, d = Math.hypot(ex, ez), lt = (ex * -dz + ez * dx) / Math.sqrt(l2), yl = lerp(P[a + 1], P[b + 1], t) + (L.bank ? lerp(L.bank[i], L.bank[(i + 1) % n], t) * clamp(lt, -L.hw, L.hw) : 0), y = L.race && L.race.street ? this.grids[0].roadB(x, z, yl) : yl; if (d > L.hw + 2.6 || y > top) continue; const over = d - L.hw, yy = over > 0 && !(L.br[i] & 1) ? y - over * 0.365 : y; const same = bl === e[q] && Math.abs(y - by) < 1.5, on = bl >= 0 && bd <= 0, over2 = on && over <= 0 && y > by + 1.5; /* along one road the nearest stretch always wins, uphill or down; where decks cross, the upper one does */ if (on && y < by - 1.5) continue; if (over2 || (d - L.hw < bd && (same || ((yy > s.y - 0.05 || s.type === 'dirt') && yy >= s.y - 0.5)))) { if (same || over2) { s.y = y0; s.type = t0; } bd = d - L.hw; bl = e[q]; by = y; if (yy > s.y || over <= 0) { s.y = Math.max(yy, over <= 0 ? yy : s.y); s.type = over <= 0 ? 'road' : 'gravel'; } s.line = e[q]; s.i = i; s.lat = lt; s.t = t; s.rail = L.br[i] & L.br[(i + 1) % n]; s.hw = L.hw; const l = Math.sqrt(l2); s.rx = -dz / l; s.rz = dx / l; s.name = L.name; s.cls = L.cls; } } }
     return s;
   }
   makeBuildingIndex() { this.bi = new Map(); const n = this.B.length / BS, S = 40; for (let i = 0; i < n; i++) { const o = i * BS, r = Math.hypot(this.B[o + 4], this.B[o + 5]) / 2 + 1, x = this.B[o], z = this.B[o + 2]; for (let p = Math.floor((x - r) / S); p <= Math.floor((x + r) / S); p++) for (let q = Math.floor((z - r) / S); q <= Math.floor((z + r) / S); q++) { const k = p * 4096 + q; let e = this.bi.get(k); if (!e) this.bi.set(k, (e = [])); e.push(i); } } }
@@ -134,6 +136,7 @@ export class World {
   }
   // Human-readable area name for the HUD
   place(x, z) {
+    if (this.isle && z > 3400) return z > ISLE.z0 - 20 && Math.abs(x) < 3200 ? ISLE.name : Math.abs(x) < 460 && z < ISLE.z0 ? ISLE.bridge : 'Kian Sound';
     for (const g of this.grids) { g.toUV(x, z, this.o); const [u, v] = this.o; if (g.rad(u, v) < 1.12) { if (g.id) return g.name; return siteName(g, u, v) || district(u, v); } }
     if (Math.abs(x - AIRFIELD.x) < 950 && Math.abs(z - AIRFIELD.z) < 280) return 'Kestrel Airfield'; if (Math.abs(x - CIRCUIT.x) < 420 && Math.abs(z - CIRCUIT.z) < 760) return 'Halden Circuit'; if (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.9) return 'Mirror Lake'; if (Math.abs(x - 4000) < 420 && z > 1000) return 'Mallory Bay'; if (z > 2900) return 'Marina Beach'; const h = this.heightAt(x, z); if (h > 260 && x > -2500) return 'Mount Halden'; if (Math.hypot(x + 600, z + 4020) < 1500) return 'Summit Range'; if (x < -3500 && z < 300) return 'Western Pines'; if (x < -3400) return 'Sandhook Coast'; if (x > 3300 && z < -1400) return 'Fairhollow Farmland'; if (z < -2700) return 'North Shore'; return x > 3300 ? 'East Shore' : 'Kian Outskirts';
   }

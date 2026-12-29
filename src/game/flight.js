@@ -19,7 +19,7 @@ export function thrust(v, F, dt) {
   const I = v.in, R = v.R, m = v.m, hz = Math.hypot(R[6], R[8]) || 1, fx = R[6] / hz, fz = R[8] / hz, vf = v.v[0] * fx + v.v[2] * fz, vs = v.v[0] * fz - v.v[2] * fx, vy = v.v[1], h = v.high;
   let ty = I.lift > 0 ? CLIMB : I.lift < 0 ? -CLIMB : v.sink ? -1.2 : 0; // an empty tank only takes the boost away: up and down still work, and it settles slowly when neither is held
   if (ty < 0) ty = Math.max(ty, -(0.8 + Math.max(0, h) * 1.2)); ty = Math.min(ty, (CEIL - h) * 0.5);
-  const ay = clamp((ty - vy) * 3.6, -14, 13), go = Math.max(I.thr, v.nosOn), af = I.brk > 0.05 ? (vf > 0.5 ? -15 * I.brk : clamp((-10 * I.brk - vf) * 1.5, -7, 7)) : go > 0.05 ? 11 * go * sat((CRUISE - vf) / 8) : -vf * 0.3, as = clamp(-vs * 2.4, -20, 20);
+  const ay = clamp((ty - vy) * 3.6, -24, 18), go = Math.max(I.thr, v.nosOn), af = I.brk > 0.05 ? (vf > 0.5 ? -15 * I.brk : clamp((-10 * I.brk - vf) * 1.5, -7, 7)) : go > 0.05 ? 11 * go * sat((CRUISE - vf) / 8) : -vf * 0.3, as = clamp(-vs * 2.4, -20, 20);
   F[0] += m * (fx * af + fz * as); F[1] += m * (9.81 + ay); F[2] += m * (fz * af - fx * as);
   const yr = v.ds * lerp(1.5, 0.75, sat(Math.abs(vf) / 60)), bank = clamp((yr * Math.max(vf, 0)) / 15 + v.ds * 0.08, -0.62, 0.62), dip = clamp(af * 0.012 + v.nosOn * 0.05 - vy * 0.014, -0.28, 0.28), l = Math.hypot(bank, 1, dip);
   const dx = (fz * bank + fx * dip) / l, dy = 1 / l, dz = (-fx * bank + fz * dip) / l, ux = R[3], uy = R[4], uz = R[5]; // where the roof should point, and where it does

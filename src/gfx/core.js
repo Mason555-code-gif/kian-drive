@@ -7,7 +7,7 @@ export const G = {
   tNoise: { value: null }, tDetail: { value: null }, uCloud: { value: new THREE.Vector4(0.45, 0, 0, 1) },
   tLamp: { value: null }, uLamp: { value: new THREE.Vector4(0, 0, 512, 0) },
   tProbe: { value: null }, uProbeOn: { value: 0 }, uFrame: { value: 0 }, uSkyAmb: { value: 1 }, uCam: { value: new THREE.Vector3() },
-  tHeight: { value: null }, tBio: { value: null }, tLand: { value: null }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uTown: { value: 0.55 }, uGlow: { value: new THREE.Vector3() }, uNeon: { value: 0.3 },
+  tHeight: { value: null }, tBio: { value: null }, tLand: { value: null }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uTown: { value: 0.55 }, uFold: { value: 0 }, uGlow: { value: new THREE.Vector3() }, uNeon: { value: 0.3 },
   uSoft: { value: 0 }, uSSS: { value: 1 }, tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirY: { value: new THREE.Vector2() },
 };
 export const COMMON = /* glsl */`

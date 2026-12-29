@@ -22,14 +22,14 @@ export function lineChunks(L) { const n = L.p.length / 4, C = 48, out = []; for 
 export function buildLine(L, i0, i1, juncs, grid = null) {
   const g = new Geo(4096, 8192), P = L.p, n = P.length / 4, hw = L.hw, rows = [], R = L.race, type = R ? R.surf : L.taxi ? S.PLAIN : L.cls, E = R ? R.fin : L.len;
   const at = (i) => { i = L.closed ? (i + n) % n : clamp(i, 0, n - 1); return i; };
-  const Z = [0, 0, 0, 0], lay = R && R.street && grid ? (x, z, y) => grid.roadB(x, z, y) : (x, z, y) => y;
+  const BK = L.bank, bk = (i) => (BK ? BK[at(i)] : 0), spans = R ? R.spans : L.spans; const Z = [0, 0, 0, 0], lay = R && R.street && grid ? (x, z, y) => grid.roadB(x, z, y) : (x, z, y) => y;
   const frame = (i) => { const a = at(i - 1) * 4, b = at(i + 1) * 4; let dx = P[b] - P[a], dz = P[b + 2] - P[a + 2]; const l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l, dx / l, dz / l, (P[b + 1] - P[a + 1]) / l]; };
-  const mouths = L.cls === RC_HWY ? juncs.map((j) => j.i) : [];
+  const mouths = L.cls === RC_HWY && L.closed ? juncs.map((j) => j.i) : [];
   for (let i = i0; i <= i1; i++) {
-    const k = at(i) * 4, f = frame(i), x = P[k], y = P[k + 1], z = P[k + 2], s = i === n && L.closed ? L.len : P[k + 3], fl = L.br[at(i)], nl = Math.hypot(f[4], 1), nx = (-f[2] * f[4]) / nl, ny = 1 / nl, nz = (-f[3] * f[4]) / nl;
+    const k = at(i) * 4, f = frame(i), bq = bk(i), x = P[k], y = P[k + 1], z = P[k + 2], s = i === n && L.closed ? L.len : P[k + 3], fl = L.br[at(i)], nl = Math.hypot(f[4], 1, bq), nx = (-f[2] * f[4] - f[0] * bq) / nl, ny = 1 / nl, nz = (-f[3] * f[4] - f[1] * bq) / nl;
     // Flare open ends into the road they meet
-    const de = L.closed ? 99 : Math.min(i, n - 1 - i) * 8, fw = L.cls === RC_LINK || L.cls === 4 ? 7 * smooth(26, 8, de) : 0, w = hw + fw, m = mouths.some((q) => Math.abs(q - at(i)) <= 2) ? 1 : 0;
-    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, lay(x + f[0] * l, z + f[1] * l, y) + dy, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, E, t, R ? hw : m + (L.closed ? 0 : 8));
+    const de = L.closed ? 99 : Math.min(i, n - 1 - i) * 8, fw = L.cls === RC_LINK || L.cls === 4 || L.spans ? 7 * smooth(26, 8, de) : 0, w = hw + fw, m = mouths.some((q) => Math.abs(q - at(i)) <= 2) ? 1 : 0;
+    const row = []; const V = (l, dy, t, n1 = null) => g.vert(x + f[0] * l, lay(x + f[0] * l, z + f[1] * l, y) + dy + bq * l, z + f[1] * l, n1 ? n1[0] : nx, n1 ? n1[1] : ny, n1 ? n1[2] : nz, l, s, Z, Z, E, t, R ? hw : m + (L.closed ? 0 : L.cls === RC_HWY ? 2 : 8));
     const br = fl & 1, sw = R ? R.sw : 2.6, sy = br ? -0.02 : R ? R.sy : -0.95, SH = R ? R.sh : S.SHOULDER; row.push(V(-w - sw, sy, SH), V(-w, 0, SH), V(-w, 0, type), V(-w * 0.5, 0.0, type), V(0, 0.0, type), V(w * 0.5, 0.0, type), V(w, 0, type), V(w, 0, SH), V(w + sw, sy, SH));
     rows.push(row);
     if (i > i0) { const a = rows[rows.length - 2]; for (const c of [0, 2, 3, 4, 5, 7]) g.quad(a[c], a[c + 1], row[c + 1], row[c]); }
@@ -37,7 +37,7 @@ export function buildLine(L, i0, i1, juncs, grid = null) {
   // Barriers, rails, bridge structure
   for (let i = i0; i < i1; i++) {
     const a = at(i), b = at(i + 1), fa = L.br[a], fb = L.br[b], both = fa & fb, A = frame(a), B = frame(b), ka = a * 4, kb = b * 4, s0 = P[ka + 3], s1 = b === 0 ? L.len : P[kb + 3];
-    const pt = (F0, k, l, dy) => [P[k] + F0[0] * l, lay(P[k] + F0[0] * l, P[k + 2] + F0[1] * l, P[k + 1]) + dy, P[k + 2] + F0[1] * l];
+    const pt = (F0, k, l, dy) => [P[k] + F0[0] * l, lay(P[k] + F0[0] * l, P[k + 2] + F0[1] * l, P[k + 1]) + dy + (BK ? BK[k / 4] * l : 0), P[k + 2] + F0[1] * l];
     const strip = (l0, y0, l1, y1, nl, nyy, t) => quadN(g, [pt(A, ka, l0, y0), pt(B, kb, l0, y0), pt(B, kb, l1, y1), pt(A, ka, l1, y1)], [A[0] * nl, nyy, A[1] * nl], [[0, s0], [0, s1], [1, s1], [1, s0]], Z, Z, L.len, t, 0);
     for (const sd of [-1, 1]) if (both & (sd < 0 ? 2 : 4)) {
       const e = sd * (hw + 0.75);
@@ -48,10 +48,10 @@ export function buildLine(L, i0, i1, juncs, grid = null) {
     if (both & 8) { for (const sd of [-1, 1]) { strip(sd * 0.32, 0, sd * 0.14, 0.3, sd, 0.4, S.BARRIER); strip(sd * 0.14, 0.3, sd * 0.09, 0.88, sd, 0.05, S.BARRIER); } strip(-0.09, 0.88, 0.09, 0.88, 0, 1, S.BARRIER); }
     if (both & 1) {
       const e = hw + 1; strip(-e, -1.7, e, -1.7, 0, -1, S.BARRIER);
-      const sp = R && R.spans.find((q) => a > q.a && a < q.b), every = L.bridgeName ? 16 : R ? 10 : 5; if (a % every === 0 && !sp) pillar(g, pt(A, ka, 0, -1.7), A, hw * 0.72, L.bridgeName ? 3 : 1.6, R ? P[ka + 1] + 6 : 0);
+      const sp = spans && spans.find((q) => a > q.a && a < q.b), every = L.spans ? 8 : L.bridgeName ? 16 : R ? 10 : 5; if (a % every === 0 && !sp) pillar(g, pt(A, ka, 0, -1.7), A, hw * 0.72, L.spans ? 4 : L.bridgeName ? 3 : 1.6, spans ? P[ka + 1] + 6 : 0);
     }
   }
-  if (L.bridgeName) suspension(g, L, i0, i1, frame, P); if (R) for (const q of R.spans) (q.kind === 'stay' ? stays : suspension)(g, L, i0, i1, frame, P, q);
+  if (spans) for (const q of spans) (q.kind === 'stay' ? stays : suspension)(g, L, i0, i1, frame, P, q); else if (L.bridgeName) suspension(g, L, i0, i1, frame, P);
   return g.done();
 }
 function boxAt(g, cx, cy, cz, ax, az, hx, hy, hz, type, A, B, wrap = [1, 1]) {

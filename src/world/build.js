@@ -4,6 +4,7 @@ import { CURB } from './grid.js';
 import { fillSite } from './fill.js';
 import { grow, along, lengths } from './network.js';
 import { inPoly } from './site.js';
+import { outerRoads, raiseIsle, paintIsle, furnishIsle, ISLE } from './isle.js';
 import { N, CELL, HALF, SEED, CLS, PROP, KIND, LAKE, AIRFIELD, CIRCUIT, coreAt as coreK, RC_HWY, RC_LINK, RC_RURAL, RC_TRACK, RC_RUNWAY, RC_STREET, RC_AVENUE, RC_LANE, makeGrids, buildHeights, buildCountry } from './plan.js';
 
 const n3 = new Noise2(SEED + 19), n4 = new Noise2(SEED + 41);
@@ -31,16 +32,16 @@ export function buildPlan(progress = () => {}) {
   // Marina Beach: wide flat sand between the ring highway and the sea
   each(-3100, 2960, 3000, 3900, (x, z, h) => { const k = smooth(3000, 2500, Math.abs(x)), e = z + 60 * n4.at(x / 340, 4.2); return h < 0.4 ? h : lerp(h, Math.min(h, lerp(2.7, 0.9, smooth(3060, 3330, e))), smooth(2985, 3085, e) * k); });
   progress(0.5);
-  const C = buildCountry(H, grids); progress(0.62);
+  const C = buildCountry(H, grids); outerRoads(C, at); progress(0.62);
   // ---- carve
   const D = new Float32Array(N * N).fill(1e4), Y = new Float32Array(N * N);
   for (const L of C.lines) {
-    const P = L.pts, n = P.length, hw = L.hw || CLS[L.cls].hw; L.hw = hw;
-    L.br = new Uint8Array(n);
-    if (L.cls !== RC_RUNWAY) { for (let i = 0; i < n; i++) { const t = at(P[i][0], P[i][1]); if (L.y[i] - t > (L.cls === RC_RURAL ? 11 : 8) || t < 0.6) L.br[i] = 1; } const b = L.br.slice(); for (let i = 1; i < n - 1; i++) if (b[i - 1] || b[i + 1]) L.br[i] = 1; for (let i = 0; i < 4; i++) { L.br[i] = L.closed ? L.br[i] : 0; if (!L.closed) L.br[n - 1 - i] = 0; } }
+    const P = L.pts, n = P.length, hw = L.hw || CLS[L.cls].hw; L.hw = hw; if (L.loop) continue;
+    L.br = L.br || new Uint8Array(n);
+    if (L.cls !== RC_RUNWAY && !L.own) { for (let i = 0; i < n; i++) { const t = at(P[i][0], P[i][1]); if (L.y[i] - t > (L.cls === RC_RURAL ? 11 : 8) || t < 0.6) L.br[i] = 1; } const b = L.br.slice(); for (let i = 1; i < n - 1; i++) if (b[i - 1] || b[i + 1]) L.br[i] = 1; for (let i = 0; i < 4; i++) { L.br[i] = L.closed ? L.br[i] : 0; if (!L.closed) L.br[n - 1 - i] = 0; } }
     const R = hw + 8 + 58;
     for (let i = 0; i < (L.closed ? n : n - 1); i++) {
-      const j = (i + 1) % n, ax = P[i][0], az = P[i][1], dx = P[j][0] - ax, dz = P[j][1] - az, l2 = dx * dx + dz * dz, br = L.br[i] && L.br[j];
+      const j = (i + 1) % n, ax = P[i][0], az = P[i][1]; if (L.own && az > 3500) break; const dx = P[j][0] - ax, dz = P[j][1] - az, l2 = dx * dx + dz * dz, br = L.br[i] && L.br[j];
       const x0 = Math.min(ax, P[j][0]) - R, x1 = Math.max(ax, P[j][0]) + R, z0 = Math.min(az, P[j][1]) - R, z1 = Math.max(az, P[j][1]) + R;
       const i0 = clamp(Math.ceil((x0 + HALF) / CELL), 0, N - 1), i1 = clamp(Math.floor((x1 + HALF) / CELL), 0, N - 1), j0 = clamp(Math.ceil((z0 + HALF) / CELL), 0, N - 1), j1 = clamp(Math.floor((z1 + HALF) / CELL), 0, N - 1);
       for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) {
@@ -52,14 +53,15 @@ export function buildPlan(progress = () => {}) {
     }
   }
   for (let k = 0; k < N * N; k++) { const d = D[k]; if (d > 70) continue; const h = H[k], t = Y[k] - DROP; if (d <= 7.6) H[k] = t; else { const bw = clamp(Math.abs(h - t) * 2.1, 9, 56); H[k] = lerp(h, t, smooth(7.6 + bw, 7.6, d)); } }
+  raiseIsle(H, D);
   // Edge flags per sample: 1 bridge, 2 rail on the left, 4 rail on the right, 8 median barrier
   for (const L of C.lines) {
     const P = L.pts, n = P.length; if (L.cls === RC_RUNWAY || L.cls === RC_TRACK) continue;
     const near = new Uint8Array(n); const mark = (i, w) => { for (let k = -w; k <= w; k++) { const j = i + k; if (L.closed) near[(j + n) % n] = 1; else if (j >= 0 && j < n) near[j] = 1; } };
-    if (L.cls === RC_HWY) for (const j of C.juncs) mark(j.i, 3); else { mark(0, 4); mark(n - 1, 4); }
+    if (L.closed) for (const j of C.juncs) mark(j.i, 3); else { mark(0, L.own ? 2 : 4); mark(n - 1, L.own ? 1 : 4); }
     for (let i = 0; i < n; i++) {
       const a = P[i], b = P[(i + 1) % n], c = L.closed || i < n - 1 ? 1 : -1, dx = (b[0] - a[0]) * c, dz = (b[1] - a[1]) * c, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l;
-      let f = L.br[i]; if (!near[i]) { for (const s of [-1, 1]) { const q = L.hw + 13, dr = L.y[i] - at(a[0] + rx * s * q, a[1] + rz * s * q); if (f & 1 || dr > 3.2) f |= s < 0 ? 2 : 4; } if (L.cls === RC_HWY) f |= 8; }
+      let f = L.br[i]; if (!near[i]) { for (const s of [-1, 1]) { const q = L.hw + 13, dr = L.own ? 0 : L.y[i] - at(a[0] + rx * s * q, a[1] + rz * s * q); if (f & 1 || dr > 3.2) f |= s < 0 ? 2 : 4; } if (L.cls === RC_HWY && !L.open) f |= 8; }
       L.br[i] = f;
     }
     for (let i = 1; i < n - 1; i++) for (const m of [2, 4]) if (L.br[i - 1] & m && L.br[i + 1] & m && !near[i]) L.br[i] |= m;
@@ -89,15 +91,15 @@ export function buildPlan(progress = () => {}) {
   }
   each(AIRFIELD.x - 900, AIRFIELD.z - 260, AIRFIELD.x + 900, AIRFIELD.z + 260, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(900, 840, Math.abs(x - AIRFIELD.x) + 40 * n4.at(x / 80, z / 80)) * smooth(255, 215, Math.abs(z - AIRFIELD.z) + 40 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - w; bio[k + 2] *= 1 - w; return h; });
   each(CIRCUIT.x - 400, CIRCUIT.z - 720, CIRCUIT.x + 400, CIRCUIT.z + 640, (x, z, h) => { const k = (Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)) * 4; const w = smooth(1, 0.86, Math.hypot((x - CIRCUIT.x) / 390, (z - CIRCUIT.z + 40) / 700) + 0.12 * n4.at(x / 80, z / 80)); bio[k + 1] *= 1 - 0.9 * w; bio[k + 2] *= 1 - w; return h; });
-  progress(0.82);
+  paintIsle(bio, H, D); progress(0.82);
 
   // ---- city blocks
   const B = [], props = new Bag(), lands = [];
   for (const g of grids) fillGrid(g, B, props, lands);
-  fillCountry(C, H, bio, B, props, lands, grids);
+  fillCountry(C, H, bio, B, props, lands, grids); furnishIsle(C, props, lands);
   const buildings = new Float32Array(B); progress(0.92);
   const graph = buildGraph(grids, C); progress(0.97);
-  const lines = C.lines.map((L) => { const n = L.pts.length, p = new Float32Array(n * 4); let s = 0; for (let i = 0; i < n; i++) { if (i) s += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]); p[i * 4] = L.pts[i][0]; p[i * 4 + 1] = L.y[i]; p[i * 4 + 2] = L.pts[i][1]; p[i * 4 + 3] = s; } if (L.closed) s += Math.hypot(L.pts[0][0] - L.pts[n - 1][0], L.pts[0][1] - L.pts[n - 1][1]); return { cls: L.cls, hw: L.hw, name: L.name || null, bridgeName: L.bridgeName || null, closed: !!L.closed, taxi: !!L.taxi, len: s, p, br: L.br }; });
+  const lines = C.lines.map((L) => { const n = L.pts.length, p = new Float32Array(n * 4); let s = 0; for (let i = 0; i < n; i++) { if (i) s += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]); p[i * 4] = L.pts[i][0]; p[i * 4 + 1] = L.y[i]; p[i * 4 + 2] = L.pts[i][1]; p[i * 4 + 3] = s; } if (L.closed) s += Math.hypot(L.pts[0][0] - L.pts[n - 1][0], L.pts[0][1] - L.pts[n - 1][1]); return { cls: L.cls, hw: L.hw, name: L.name || null, bridgeName: L.bridgeName || null, closed: !!L.closed, taxi: !!L.taxi, len: s, p, br: L.br, bank: L.bank || null, race: L.race || null, spans: L.spans || null, plain: !!L.plain }; });
   // Normal (xz) + cavity map, and a min/max pyramid leaf for terrain culling
   const land = new Uint8Array(N * N * 4), mm = new Float32Array(64 * 64 * 2);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -106,7 +108,7 @@ export function buildPlan(progress = () => {}) {
   }
   for (let b = 0; b < 64; b++) for (let a = 0; a < 64; a++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) { const h = H[Math.min(b * 32 + j, N - 1) * N + Math.min(a * 32 + i, N - 1)]; if (h < lo) lo = h; if (h > hi) hi = h; } mm[(b * 64 + a) * 2] = lo; mm[(b * 64 + a) * 2 + 1] = hi; }
   const juncs = C.juncs.map((j) => ({ x: j.x, z: j.z, y: j.y, dir: j.dir, i: j.i }));
-  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined, uvf: undefined, sites: g.sites.map((s) => ({ ...s, L: undefined, blocks: s.blocks.map((b) => ({ ...b, runs: undefined, fit: undefined })) })) })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands };
+  const plan = { H, bio, land, mm, grids: grids.map((g) => ({ ...g, zone: undefined, merge: undefined, uvf: undefined, sites: g.sites.map((s) => ({ ...s, L: undefined, blocks: s.blocks.map((b) => ({ ...b, runs: undefined, fit: undefined })) })) })), lines, juncs, frees: C.frees.map((f) => ({ x: f.x, y: f.y, z: f.z })), buildings, props: props.out(), graph, lands, isle: ISLE };
   progress(1); return plan;
 }
 
@@ -234,13 +236,13 @@ function fillCountry(C, H, bio, B, props, lands, grids) {
   const r = rng(4242), hAt = (x, z) => H[clamp(Math.round((z + HALF) / CELL), 0, N - 1) * N + clamp(Math.round((x + HALF) / CELL), 0, N - 1)], bAt = (x, z, c) => bio[(clamp(Math.round((z + HALF) / CELL), 0, N - 1) * N + clamp(Math.round((x + HALF) / CELL), 0, N - 1)) * 4 + c];
   const free = (x, z, d) => bAt(x, z, 0) / 4 - 4 > d && bAt(x, z, 3) < 8;
   for (const L of C.lines) {
-    if (L.cls === RC_RUNWAY) continue; const P = L.pts, n = P.length; let sd = 1;
-    const stepN = L.cls === RC_LINK ? 4 : L.cls === RC_HWY ? 5 : 5;
+    if (L.cls === RC_RUNWAY || L.loop) continue; const P = L.pts, n = P.length; let sd = 1;
+    const stepN = L.cls === RC_LINK || L.lit ? 4 : L.cls === RC_HWY ? 5 : 5;
     for (let i = 3; i < n - 3; i += stepN) {
       const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
-      const lit = L.cls === RC_LINK || (L.cls === RC_HWY && C.juncs.some((j) => Math.abs(j.i - i) < 22)); // three.js yaw so +Z faces the road
+      const lit = L.lit || L.cls === RC_LINK || (L.cls === RC_HWY && C.juncs.some((j) => Math.abs(j.i - i) < 22)); // three.js yaw so +Z faces the road
       const yaw = (s) => Math.atan2(-nx * s, -nz * s);
-      if (lit) { sd = -sd; const x = a[0] + nx * sd * (L.hw + 0.6), z = a[1] + nz * sd * (L.hw + 0.6); if (bAt(x, z, 0) / 4 - 4 > -1) props.add(PROP.LAMP2, x, L.y[i], z, yaw(sd), 1, 0); }
+      if (lit) { sd = -sd; const x = a[0] + nx * sd * (L.hw + 0.6), z = a[1] + nz * sd * (L.hw + 0.6); if (L.own || bAt(x, z, 0) / 4 - 4 > -1) props.add(PROP.LAMP2, x, L.y[i], z, yaw(sd), 1, 0); }
       else if (L.cls === RC_RURAL && !(L.br[i] & 1) && hAt(a[0], a[1]) < 120) { const x = a[0] + nx * (L.hw + 6), z = a[1] + nz * (L.hw + 6); if (free(x, z, 4)) props.add(PROP.POLE, x, hAt(x, z), z, Math.atan2(dx, dz), 1, 0); }
       if (L.cls === RC_HWY && i % 125 === 3) { const s = 1, x = a[0] + nx * s * (L.hw + 4), z = a[1] + nz * s * (L.hw + 4); if (!(L.br[i] & 1)) props.add(PROP.SIGN, x, hAt(x, z), z, Math.atan2(-dx, -dz), 1, (r() * 6) | 0); }
     }
@@ -283,7 +285,10 @@ function buildGraph(grids, C) {
   }
   const jn = new Map(); C.juncs.forEach((j, i) => jn.set(j, node(j.x, j.y, j.z, 1, (i * 7) % 26))); C.frees.forEach((f) => jn.set(f, node(f.x, f.y, f.z, 0, 0)));
   const id = (e) => (e.grid ? key.get(e.grid.id + ':' + e.i + ':' + e.j) : jn.get(e));
+  // Out on the island the loop is cut in four; no traffic is sent over the bridge
+  const far = C.outer.map((f) => node(f.x, f.y, f.z, 0, 0)), quiet = (o) => Object.assign(edges[edges.length - 1], { quiet: 1 }, o);
   for (const L of C.lines) {
+    if (L.own) { if (L.taxi) continue; const P = L.pts.map((q, i) => [q[0], L.y[i], q[1]]); if (!L.loop) { edge(jn.get(L.a), far[0], L.cls, L.hw, [[L.a.x, L.a.y, L.a.z], ...P, [L.b.x, L.b.y, L.b.z]], 1, L.name); quiet(); continue; } const n = P.length, I = C.outer.map((f) => { let b = 0, d = 1e9; L.pts.forEach((q, i) => { const e = Math.hypot(q[0] - f.x, q[1] - f.z); if (e < d) { d = e; b = i; } }); return b; }); for (let k = 0; k < 4; k++) { const Q = []; for (let i = I[k]; ; i = (i + 1) % n) { Q.push(P[i]); if (i === I[(k + 1) % 4]) break; } edge(far[k], far[(k + 1) % 4], L.cls, L.hw, Q, k & 1, L.name); quiet({ lanes: 2, lw: 5.2, med: 1.4, v: 60 }); } continue; }
     if (!CLS[L.cls].lanes) continue; const P = L.pts.map((q, i) => [q[0], L.y[i], q[1]]);
     if (L.closed) { const J = [...C.juncs].sort((a, b) => a.i - b.i); J.forEach((a, k) => { const b = J[(k + 1) % J.length], Q = []; for (let i = a.i; ; i = (i + 1) % P.length) { Q.push(P[i]); if (i === b.i && Q.length > 1) break; } edge(jn.get(a), jn.get(b), L.cls, L.hw, Q, 0, L.name); }); }
     else edge(id(L.a), id(L.b), L.cls, L.hw, P, L.b && L.b.dir !== undefined ? 1 : L.a.dir !== undefined ? 1 : (L.a.grid && L.a.j !== undefined ? gateAxis(L.a) : 0), L.name);
