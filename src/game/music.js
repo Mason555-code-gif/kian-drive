@@ -19,7 +19,7 @@ class Deck {
   put(song) { if (song === this.song) return; this.song = song; this.failed = false; this.el.src = url(song); }
   // Route the element through the mixer the first time sound is allowed.
   wire() { const c = this.m.ctx; if (this.gain || !c) return; this.gain = c.createGain(); this.gain.gain.value = 0; this.an = c.createAnalyser(); this.an.fftSize = 4096; this.an.smoothingTimeConstant = 0.74; this.an.minDecibels = -82; this.an.maxDecibels = -16; c.createMediaElementSource(this.el).connect(this.gain).connect(this.an).connect(this.bus()); }
-  bus() { return this === this.m.radio ? this.m.radioBus : this.m.musicBus; }
+  bus() { const m = this.m; return this === m.radio ? m.radioBus : this === m.cars ? m.carsBus : m.musicBus; }
   fade(v, t) { if (!this.gain) return; const g = this.gain.gain, n = this.m.ctx.currentTime; g.cancelScheduledValues(n); if (t) g.setTargetAtTime(v, n, t); else g.setValueAtTime(v, n); }
   // Back to the first note, silently, so the song is waiting there the next time it is wanted
   cue() { this.el.pause(); try { this.el.currentTime = SONGS[this.song].from; } catch { /* not loaded yet */ } }
@@ -60,7 +60,7 @@ export class Music {
     this.snd.start(); const c = this.snd.ctx; if (!c) return; if (c !== this.ctx) this.mixer(c);
     if (c.state === 'running') this.dead = 0; else if (tap && this.dead && performance.now() - this.dead > 2500 && (this.made = (this.made || 0) + 1) < 6) { this.renew(); return; } else { if (tap && !this.dead) this.dead = performance.now(); this.resume(); } this.sync();
   }
-  mixer(c) { this.ctx = c; this.musicBus = c.createGain(); this.radioBus = c.createGain(); this.duckG = c.createGain(); this.duckG.gain.value = this.low; this.volumes(); this.musicBus.connect(c.destination); this.radioBus.connect(this.duckG).connect(c.destination); c.onstatechange = () => { if (c !== this.ctx) return; if (c.state === 'running') { this.heard = true; this.dead = 0; } this.sync(); }; if (c.state === 'running') this.heard = true; }
+  mixer(c) { this.ctx = c; this.musicBus = c.createGain(); this.carsBus = c.createGain(); this.radioBus = c.createGain(); this.duckG = c.createGain(); this.duckG.gain.value = this.low; this.volumes(); this.musicBus.connect(c.destination); this.carsBus.connect(c.destination); this.radioBus.connect(this.duckG).connect(c.destination); c.onstatechange = () => { if (c !== this.ctx) return; if (c.state === 'running') { this.heard = true; this.dead = 0; } this.sync(); }; if (c.state === 'running') this.heard = true; }
   resume() { const c = this.ctx; if (c && c.state !== 'running' && c.state !== 'closed') { const p = c.resume(); if (p) p.catch(() => {}); } }
   // The sound system will not come back: build a new one and carry on with the same songs at the same places
   renew() { const P = this.decks.map((d) => d.el.currentTime); this.dead = 0; this.snd.renew(); if (!this.snd.ctx) return; this.decks.forEach((d, i) => { const e = d.el; clearTimeout(d.off); d.wait = null; e.pause(); e.removeAttribute('src'); d.want = false; d.make(); d.el.preload = 'auto'; try { d.el.currentTime = P[i]; } catch { /* starts from the top */ } }); this.unlock(); }
@@ -75,18 +75,20 @@ export class Music {
     // Running, but the clock stands still: switch it off and on again
     if (c.currentTime === this.clock && !this.kick) { this.kick = true; const done = () => { this.kick = false; }; c.suspend().then(() => c.resume()).then(done, done); } this.clock = c.currentTime; for (const d of this.decks) d.look();
   }
-  volumes() { const s = this.set(), t = this.ctx ? this.ctx.currentTime : 0; if (this.musicBus) { this.musicBus.gain.setTargetAtTime(s.vol * s.music * 0.85, t, 0.03); this.radioBus.gain.setTargetAtTime(s.vol * s.radio * 0.85, t, 0.03); } }
+  volumes() { const s = this.set(), t = this.ctx ? this.ctx.currentTime : 0; if (this.musicBus) { this.musicBus.gain.setTargetAtTime(s.vol * s.music * 0.85, t, 0.03); this.carsBus.gain.setTargetAtTime(s.vol * s.garage * 0.85, t, 0.03); this.radioBus.gain.setTargetAtTime(s.vol * s.radio * 0.85, t, 0.03); } }
   // Turn the radio down to a share of its volume, or back up, over so many seconds
   duck(v, sec) { if (v === this.low) return; const a = this.low; this.low = v; if (!this.duckG) return; const g = this.duckG.gain, n = this.ctx.currentTime, x = g.value; g.cancelScheduledValues(n); g.setValueAtTime(Number.isFinite(x) ? x : a, n); g.linearRampToValueAtTime(v, n + sec); }
   // Which screen the player is on: 'home', 'cars' (opened while playing), 'drive' or 'walk'
   go(where) { if (where === this.where) return; const was = this.where; this.where = where; if (where === 'cars' && was !== 'cars') this.fresh = true; if (where !== 'home' && this.cars.el.preload === 'none') this.cars.el.preload = 'auto'; this.sync(); }
   sync(now) {
     const hid = document.hidden || this.gone, w = this.where, on = (d, y) => { if (y) { if (!d.want || d.el.paused) { d.play(d === this.cars && this.fresh); if (d === this.cars) this.fresh = false; } } else d.stop(now); };
-    on(this.home, !hid && w === 'home'); on(this.cars, !hid && w === 'cars'); on(this.radio, !hid && w === 'drive' && this.radioOn && this.radioPlay); this.changed();
+    on(this.home, !hid && w === 'home'); on(this.cars, !hid && w === 'cars' && this.set().garageOn); on(this.radio, !hid && w === 'drive' && this.radioOn && this.radioPlay); this.changed();
   }
   ready() { this.cars.el.preload = 'auto'; }
   // The Cars window's song starts over each time, unless the browser tab was only hidden for a while
   over(d) { return d === this.cars && this.where !== 'cars'; }
+  // Pause or play the Cars window's song. It stays that way the next time the window opens.
+  garage(v = !this.set().garageOn) { this.set().garageOn = v; this.sync(); }
   // ---- radio
   power(v = !this.radioOn) { this.radioOn = v; if (v) this.radioPlay = true; this.sync(); }
   toggle(v = !this.radioPlay) { this.radioPlay = v; this.sync(); }

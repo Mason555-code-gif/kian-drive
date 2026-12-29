@@ -28,12 +28,23 @@ export class MenuTrack {
 }
 
 // Rotary volume control: drag round or up and down, scroll, or use the arrow keys.
-function knob(get, put) {
-  const cap = h('i'), ticks = h('canvas', { 'aria-hidden': 'true' }), num = h('span.num'), el = h('div.knob.live', { role: 'slider', tabIndex: 0, 'aria-label': 'Radio volume', 'aria-valuemin': 0, 'aria-valuemax': 100 }, ticks, cap, num); let id = null, px = 0, py = 0;
+function knob(get, put, label = 'Radio volume') {
+  const cap = h('i'), ticks = h('canvas', { 'aria-hidden': 'true' }), num = h('span.num'), el = h('div.knob.live', { role: 'slider', tabIndex: 0, 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100 }, ticks, cap, num); let id = null, px = 0, py = 0;
   const draw = () => { const v = get(); cap.style.transform = `rotate(${-135 + v * 270}deg)`; el.setAttribute('aria-valuenow', Math.round(v * 100)); num.textContent = Math.round(v * 100); const d = Math.min(2, devicePixelRatio || 1), S = Math.round((ticks.clientWidth || 62) * d); ticks.width = ticks.height = S; const x = ticks.getContext('2d'); x.translate(S / 2, S / 2); x.lineCap = 'round'; x.lineWidth = 2.2 * d; for (let i = 0; i <= 20; i++) { const a = ((-225 + i * 13.5) * Math.PI) / 180, on = i / 20 <= v + 0.001 && v > 0; x.strokeStyle = on ? (i > 16 ? '#ff7a2e' : '#19d39c') : 'rgba(255,255,255,.2)'; x.beginPath(); x.moveTo(Math.cos(a) * S * 0.42, Math.sin(a) * S * 0.42); x.lineTo(Math.cos(a) * S * 0.485, Math.sin(a) * S * 0.485); x.stroke(); } };
   const to = (v) => { put(clamp(Math.round(v * 100) / 100, 0, 1)); draw(); }; el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointer gone */ } px = e.clientX; py = e.clientY; el.focus({ preventScroll: true }); });
   el.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, dx = e.clientX - px, dy = e.clientY - py, rx = px - cx, ry = py - cy, r = Math.hypot(rx, ry); px = e.clientX; py = e.clientY; const turn = r > 9 && r < 60 ? (rx * dy - ry * dx) / r / r / 4.71 : (dx - dy) / 150; to(get.raw = clamp((get.raw ?? get()) + turn, 0, 1)); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, () => { id = null; get.raw = undefined; });
   el.addEventListener('wheel', (e) => { e.preventDefault(); to(get() - Math.sign(e.deltaY) * 0.05); }, { passive: false }); el.addEventListener('keydown', (e) => { const k = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.code]; if (!k) return; e.preventDefault(); e.stopPropagation(); to(get() + k); }); el.draw = draw; return el;
+}
+
+// The Cars window's own song, in the middle of its top edge. Pause and volume are kept for next time.
+export class GarageTrack {
+  constructor(music, set, save) {
+    this.m = music; this.set = set; this.b = new Bars(36); const S = SONGS.select; this.pp = h('button.pp', { onclick: (e) => { music.garage(); save(); if (e.detail) e.currentTarget.blur(); } }); this.knob = knob(() => set.garage, (v) => { set.garage = v; music.volumes(); save(); }, 'Garage music volume'); this.note = h('span', {}, S.by);
+    this.el = h('section.gtrack', { 'aria-label': `Garage music: ${S.name}`, hidden: true }, this.pp, h('div.gt', {}, h('b', {}, S.name), this.note), this.b.c, this.knob); music.on(() => this.sync());
+  }
+  show(on) { this.el.hidden = !on; if (on) { this.on = undefined; this.sync(); this.knob.draw(); } }
+  sync() { const on = this.set.garageOn, F = this.m.cars.failed; if (on !== this.on) { this.on = on; clear(this.pp).append(ic(on ? P.pause : P.play)); const t = on ? 'Pause the music' : 'Play the music'; this.pp.setAttribute('aria-label', t); this.pp.title = t; this.el.classList.toggle('paused', !on); } if (F !== this.bad) { this.bad = F; this.note.textContent = F ? 'Could not be loaded' : SONGS.select.by; } }
+  draw(dt) { if (!this.el.hidden) this.b.draw(dt, this.m, this.m.cars); }
 }
 
 export class Radio {

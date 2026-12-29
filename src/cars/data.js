@@ -36,7 +36,7 @@ const D = {
 };
 // One or two lines about each car, shown under it in the Cars window. Based on what the makers and the press say about them.
 export const ABOUT = {
-  gt3rs: 'Know-how from the 911 RSR race car, with number plates on it. 860 kg of downforce at 285 km/h.',
+  gt3rs: 'Know-how from the 911 RSR race car, with number plates on it. 860 kg of downforce when it is flat out.',
   r34: 'The last Skyline to wear the GT-R badge, with an RB26 under the bonnet and drive to all four wheels.',
   mifa9: 'Airline seats in the middle row, electric doors, and no engine noise to wake the back of the bus.',
   w1: 'The real supercar. Heir to the F1 and the P1, with 1,275 PS going to the rear wheels alone.',
@@ -77,7 +77,7 @@ export const PARTS = {
   exhaust: { name: 'Exhaust', ev: null, levels: ['Stock', 'Sport', 'Straight pipe'], price: [0, 2800, 7200], fx: [0, 0.03, 0.06], unit: 'power' },
   ecu: { name: 'ECU map', ev: 'Controller', levels: ['Stock', 'Tuned', 'Race map'], price: [0, 1500, 5200], fx: [0, 0.05, 0.1], unit: 'power' },
   tyres: { name: 'Tyres', levels: ['Stock', 'Sport', 'Semi-slick', 'Slick'], price: [0, 1800, 4200, 9000], fx: [0, 0.06, 0.13, 0.21], unit: 'grip' },
-  brakes: { name: 'Brakes', levels: ['Stock', 'Sport', 'Carbon ceramic'], price: [0, 3200, 11500], fx: [0, 0.16, 0.34], unit: 'braking' },
+  brakes: { name: 'Brakes', levels: ['Stock', 'Sport', 'Carbon ceramic', 'Race'], price: [0, 3200, 11500, 26000], fx: [0, 0.18, 0.36, 0.6], unit: 'braking' },
   susp: { name: 'Suspension', levels: ['Stock', 'Sport springs', 'Coilovers'], price: [0, 2400, 7800], fx: [0, 0.18, 0.38], unit: 'handling' },
   gearbox: { name: 'Gearbox', ev: null, levels: ['Stock', 'Quick shift', 'Sequential'], price: [0, 4500, 14000], fx: [0, 0.35, 0.65], unit: 'shift speed' },
   weight: { name: 'Weight', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stripped'], price: [0, 3500, 9500, 24000], fx: [0, 0.04, 0.09, 0.15], unit: 'mass' },

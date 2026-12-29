@@ -5,7 +5,7 @@ import { SPEC_IDS } from './ids.js';
 const GUEST = 'apex-island-v1', DEVICE = 'kian-drive-device', keyOf = (slot) => (slot === 'guest' ? GUEST : `kian-drive-save-${slot}`);
 // Everyone has unlimited $RS for now. Set to false to turn on real balances; earnings are tracked either way.
 export const INFINITE_MONEY = true;
-export const DEFAULTS = { quality: null, steady: true, vol: 0.8, music: 0.7, radio: 0.8, engine: 1, fx: 1, units: 'kmh', time: 15.5, cycle: true, weather: 'clear', traffic: 1, peds: 1, assists: 'full', gearbox: 'auto', sharp: 1, shake: 1, fov: 62, minimap: 'rotate', off: [] };
+export const DEFAULTS = { quality: null, steady: true, vol: 0.8, music: 0.7, garage: null, garageOn: true, radio: 0.8, engine: 1, fx: 1, units: 'kmh', time: 15.5, cycle: true, weather: 'clear', traffic: 1, peds: 1, assists: 'full', gearbox: 'auto', sharp: 1, shake: 1, fov: 62, minimap: 'rotate', off: [] };
 export const rid = () => { const a = new Uint32Array(3); crypto.getRandomValues(a); return [...a].map((n) => n.toString(36)).join('').slice(0, 16); };
 export const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 export const write = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -20,7 +20,7 @@ export function tidy(raw) {
 
 export class Profile {
   constructor() {
-    const g = read(GUEST), old = obj(g && g.set), dev = obj(read(DEVICE)); this.dev = { ...DEFAULTS, ...old, ...dev }; if (!dev.quality) this.dev.quality = { low: 'low', medium: 'medium', high: 'high', ultra: 'premium' }[old.quality] || null; if (!('music' in dev) && this.dev.vol === 0.7) this.dev.vol = DEFAULTS.vol;
+    const g = read(GUEST), old = obj(g && g.set), dev = obj(read(DEVICE)); this.dev = { ...DEFAULTS, ...old, ...dev }; if (!dev.quality) this.dev.quality = { low: 'low', medium: 'medium', high: 'high', ultra: 'premium' }[old.quality] || null; if (!('music' in dev) && this.dev.vol === 0.7) this.dev.vol = DEFAULTS.vol; if (!Number.isFinite(this.dev.garage)) this.dev.garage = this.dev.music;
     this.slot = 'guest'; this.sync = null; this.keepQ = undefined; this.d = tidy(g); this.fns = new Set(); this.dirty = null;
   }
   on(f) { this.fns.add(f); }

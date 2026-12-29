@@ -5,6 +5,7 @@ import { HALF, WORLD, LAKE, CIRCUIT, AIRFIELD, BAY } from '../world/plan.js';
 import { DISTRICTS } from '../world/world.js';
 import { VN } from '../world/venues.js';
 import { LMAX, TILE } from '../world/sat.js';
+import { away as far } from '../game/units.js';
 
 const KEEP = 76, SEA = '#17415a'; // tiles held in memory
 // Streams satellite tiles from the world worker and keeps the recently used ones.
@@ -43,7 +44,6 @@ const own = (x, px, py, u) => { x.save(); x.translate(px, py); x.scale(u, u); x.
 const arrow = (x, px, py, a, u) => { x.save(); x.translate(px, py); x.rotate(a); x.scale(u, u); x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 5); x.lineTo(-8, 9); x.closePath(); x.fillStyle = '#fff'; x.strokeStyle = '#16181a'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke(); x.fill(); x.restore(); };
 const route = (x, R, k) => { if (!R || R.length < 2) return; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(R[0][0], R[0][1]); for (const p of R) x.lineTo(p[0], p[1]); x.lineWidth = Math.max(11, 7 / k); x.strokeStyle = 'rgba(18,14,30,.85)'; x.stroke(); x.lineWidth = Math.max(7, 4.6 / k); x.strokeStyle = '#c06bff'; x.stroke(); };
 const fit = (c) => { const d = Math.min(2, devicePixelRatio || 1), W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d); if (!W) return null; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } return [c.getContext('2d'), d, W, H]; };
-const far = (m) => (m > 950 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m');
 
 export class MiniMap {
   constructor(game, sat, api) { this.g = game; this.s = sat; this.c = h('canvas', {}); this.name = h('p'); this.el = h('button.radar', { ariaLabel: 'Minimap. Open the full map', onclick: () => api.open('map') }, this.c, this.name); this.zoom = 0.5; }
