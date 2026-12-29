@@ -57,6 +57,8 @@ async function play(entry) {
 let resT; const raceUi = (on) => { hud.el.classList.toggle('racing', on); hud.toasts.replaceChildren(); if (hud.rn) hud.rn.textContent = on ? 'Pause' : 'Settings'; };
 async function startRace(track, entry) {
   if ((where !== 'home' && where !== 'race') || moving) return; const from = where; if (open) api.close(true); clearTimeout(resT); moving = 'race'; music.unlock(); snd.click(); rhud.end(); hud.el.classList.add('off'); game.keys = {}; if (pad) pad.release(); rload.show(track); tune(); await new Promise((q) => setTimeout(q, 60));
+  // A race starts files that are not in memory yet. If the game was updated since this page was opened they would not fit it: open the new version first
+  const v = window.KIAN ? await window.KIAN.newer(4000) : ''; if (v) { rload.set(0, 'The game was updated. Opening the new version'); prof.save(true); if (window.KIAN.again(v)) return; }
   if (from === 'home') { game.home.quit(); home.hide(); } game.hold = true; let ok = false; try { ok = await game.trial.enter(track, entry, (f, m) => rload.set(f, m)); } catch (e) { console.error(e); }
   game.hold = false; if (!ok) { where = 'home'; endRace(); moving = false; rload.hide(); home.show(); game.home.start(); tune(); api.toast('That race could not be loaded'); return; }
   where = 'race'; raceUi(true); touch(); hud.nsv = undefined; hud.mode('drive'); if (pad) pad.mode('drive'); hud.el.classList.remove('off'); hud.wallet(); canvas.tabIndex = -1; canvas.focus(); moving = false; tune(); game.fade = 0; game.fadeTo = 1; rhud.begin(game.trial); rload.hide(); last = 0; game.trial.go();

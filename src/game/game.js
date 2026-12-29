@@ -180,7 +180,7 @@ export class Game {
   }
   // The nitrous key went down. Twice in a row, starting from a full tank, and the whole tank goes at once.
   tapNos() {
-    const v = this.veh, r = this.race; if (this.mode !== 'drive' || !v || !v.st.nos || this.paused || this.engineOn < 0.55 || (r && r.state !== 'run')) return; const t = performance.now(), a = this.nosTap; if (a && a.full && t - a.t < 420) { this.nosTap = null; if (v.fire()) { this.shake = Math.max(this.shake, 0.95); this.snd.ultraHit(); this.jets.hit(true); this.pipe.wave = 1; this.emit('ultra'); } return; } this.nosTap = { t, full: v.nos > 0.985 && !v.ultra };
+    const v = this.veh, r = this.race; if (this.mode !== 'drive' || !v || !v.st.nos || this.paused || this.engineOn < 0.55 || (r && r.state !== 'run')) return; const t = performance.now(), a = this.nosTap; if (a && a.full && t - a.t < 600) { this.nosTap = null; if (v.fire()) { this.shake = Math.max(this.shake, 0.95); this.snd.ultraHit(); this.jets.hit(true); this.pipe.wave = 1; this.emit('ultra'); } return; } this.nosTap = { t, full: v.nos > 0.96 && !v.ultra };
   }
   // Nitrous: flames and streaks at the tailpipes, a kick, and the sound of the bottle opening and running out.
   nosTick(dt) {

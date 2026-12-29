@@ -86,6 +86,8 @@ WebGL 2 through three.js, with procedural noise and relief on every surface, rou
 | `firestore.rules` | Who may read and write what, for online accounts |
 | `tools` | Checks and picture generation, not needed to play |
 
+Run `node tools/stamp.mjs` before publishing a change. It writes a version and the list of game files into `index.html`, which uses them at start-up to make sure a browser never mixes old and new files.
+
 `node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
 
 The three songs in `assets/music` belong to their artists and record companies and are not covered by any licence in this repository.
