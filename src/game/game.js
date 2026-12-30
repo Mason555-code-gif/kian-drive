@@ -10,6 +10,7 @@ import { Studio } from '../gfx/studio.js';
 import { Motes, Particles, Skids, Rain, Flurry, Rush } from '../gfx/fx.js';
 import { Jets } from '../gfx/jets.js';
 import { World, DISTRICTS } from '../world/world.js';
+import { SPAWN } from '../world/places.js';
 import { BRAND } from '../world/signs.js';
 import { Car, CarFactory } from '../cars/car.js';
 import { STATS, tuned, gripOf } from '../cars/data.js';
@@ -39,9 +40,11 @@ export class Game {
     await breath(); this.setQuality(this.prof.set.quality); this.resize(); await breath(); this.calm = 5000; const s = this.start(); this.me = { x: s[0], z: s[1], y: this.world.ground(s[0], s[1]).y, vy: 0, yaw: s[2], sp: 0, vx: 0, vz: 0, air: 0 }; this.yaw = s[2]; this.pitch = 0.1; await breath(); this.env(0, true); await breath(); this.footCam(1, true); progress(0.56, 'Waking up traffic'); const tl = this.traffic.load(this.factory, true);
     await this.settle((f) => progress(0.56 + f * 0.34, 'Loading downtown')); await tl; progress(0.93, 'Warming up the lights'); await breath(); await this.warm((f) => progress(0.93 + f * 0.06)); progress(1, 'Ready'); this.home = new Attract(this); this.trial = new Race(this); this.ready = true;
   }
-  // Pavement beside the central avenue of Kian, next to the plaza at the middle of the map.
+  // Pavement beside the main avenue of Kian, near the middle of the map, looking up the road
   start() {
-    const w = this.world, g = w.grids[0], p = [0, 0]; for (let k = 0; k < 60; k++) for (const s of [1, -1]) { const v = s * (34 + k * 2); g.toWorld(g.uw[g.U.indexOf(0)] + 2.6, v, p); const [x, z] = p; if (w.ground(x, z, 1e4).type !== 'walk') continue; let ok = true; w.solids(x, z, 3, (q, cx, cz, hx) => { if (Math.hypot(cx - x, cz - z) < Math.abs(hx) + 1.4) ok = false; }); if (ok) return [x, z, -Math.PI / 2]; } const n = this.traffic.g.nodes[0]; return [n.x, n.z, 0];
+    const w = this.world, g = w.grids[0], [ax, az] = SPAWN.at; let D = [0, -1], bd = 1e9; for (const r of g.sites[0].roads) if (r.name === SPAWN.road) for (let i = 0; i < r.p.length - 2; i += 2) { const dx = r.p[i + 2] - r.p[i], dz = r.p[i + 3] - r.p[i + 1], l = Math.hypot(dx, dz) || 1, d = Math.hypot((r.p[i] + r.p[i + 2]) / 2 - ax, (r.p[i + 1] + r.p[i + 3]) / 2 - az); if (d < bd) { bd = d; D = [dx / l, dz / l, r.p[i], r.p[i + 1], r.hw]; } }
+    if (D.length > 2) for (let k = 0; k < 60; k++) for (const e of [1, -1]) for (const s of [1, -1]) { const x = D[2] + D[0] * k * 2 * s - D[1] * (D[4] + 2.4) * e, z = D[3] + D[1] * k * 2 * s + D[0] * (D[4] + 2.4) * e; if (w.ground(x, z, 1e4).type !== 'walk') continue; let ok = true; w.solids(x, z, 3, (q, cx, cz, hx) => { if (Math.hypot(cx - x, cz - z) < Math.abs(hx) + 1.4) ok = false; }); if (ok) return [x, z, Math.atan2(-D[0], -D[1])]; }
+    const n = this.traffic.g.nodes[0]; return [n.x, n.z, 0];
   }
   async settle(progress) { let m = 0; const t0 = performance.now(); for (;;) { const p = this.cam.position, n = this.world.stream(p.x, p.z, 10, 0.55), v = this.world.veg.update(this.cam, 8), w = this.world.wait.size + this.world.venues.update(p.x, p.z); m = Math.max(m, n + w); if (progress) progress(m ? 1 - (n + w) / m : 0); if ((!n && !v && !w) || performance.now() - t0 > 45000) break; await new Promise((q) => setTimeout(q, 12)); } }
   async warm(step) { this.fx.emit(this.me.x, this.me.y + 1, this.me.z, 0, 0, 0, 0, 0.01); this.rain.mesh.visible = true; this.tick(0.016); try { await this.pipe.ahead(this.scene, this.cam); } catch { /* compiled on first use instead */ } await this.pipe.helpings(this.scene, this.cam, step); this.draw(0.016); await new Promise((q) => setTimeout(q, 20)); }

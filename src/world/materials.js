@@ -59,7 +59,7 @@ export function groundMaterial() {
       float ty=vX.y, len=vX.x, fl=vX.z, dist=distance(wP,cameraPosition); vec2 xz=wP.xz; float near=smoothstep(110.,12.,dist);
       vec4 n0=texture2D(tNoise,xz*.41), n1=texture2D(tNoise,xz*.047), n2=texture2D(tNoise,xz*.0061); vec4 dt=texture2D(tDetail,xz*.62); vec3 c; float bump=.3, wetK=1.; float lat=vL.x, s=vL.y; float pud=0.;
       vec2 aw=fwidth(vL)*1.15+1e-4;
-      if(ty<9.5||ty>26.5&&ty<27.5||ty>11.5&&ty<12.5||ty>13.5&&ty<14.5||ty>39.5&&ty<42.5){
+      if(ty<12.5||ty>25.5&&ty<27.5||ty>13.5&&ty<14.5||ty>39.5&&ty<42.5){
         float old=n2.r; c=mix(vec3(.034),vec3(.072,.071,.069),smoothstep(.25,.8,old*.75+n1.r*.35)); c*=.80+.4*n0.r; c*=mix(1.,.62+.62*dt.b,near); c+=.013*near*step(.74,n0.g*dt.b*1.25);
         float ck=smoothstep(.022,.0,abs(n1.r-.5+.03*(n0.r-.5)))*smoothstep(.52,.66,n2.b+.1*(n1.g-.5)); c*=1.-.55*ck*smoothstep(160.,30.,dist); float rv=-.34*ck;
         if(dist<170.){ float fd=smoothstep(170.,90.,dist); vec2 pq=vec2(lat/3.4+.5,s/11.), pi=floor(pq), pf=(fract(pq)-.5)*vec2(3.4,11.); float ph=h21(pi+floor(len)), ps=h21(pi+31.7); vec2 de=abs(pf-(vec2(fract(ph*3.7),ps)-.5))-vec2(.55+.9*fract(ph*7.3),1.1+3.8*fract(ps*5.1)); float ed=max(de.x,de.y), on=step(.80,ph)*fd, pt=on*smoothstep(.03,-.03,ed), sm=on*smoothstep(.07,.02,abs(ed));
@@ -85,6 +85,16 @@ export function groundMaterial() {
           else { pm=max(cov(lat,.07,ax)*dash(s,9.,5.,as),cov(al-hw+.38,.07,ax)); float ln=abs(al-hw*.5); c*=1.-.2*smoothstep(.5,0.,abs(ln-.78)); }
           for(int k=0;k<2;k++){ float d=s-(k==0?60.:len); if(abs(d)<1.6&&al<hw-.4){ vec2 q=floor(vec2(lat,d+1.6)/.8); float ck=mod(q.x+q.y,2.); c=mix(vec3(.02),vec3(.62),ck); pm=0.; yel=0.; } if(k==0&&abs(d+5.)<2.4){ float sl=mod(lat+hw,3.4)-1.7; pm=max(pm,max(cov(abs(sl)-1.25,.06,ax),step(abs(sl),1.25)*cov(d+2.7,.08,as))); } }
         } else if(ty>11.5&&ty<12.5){ pm=max(cov(lat,.06,aw.x)*dash(s,6.,3.,aw.y),cov(al-11.2,.07,aw.x))*.9; } else if(ty>13.5&&ty<14.5){ c=mix(c,vec3(.15,.128,.105)*(.75+.5*n1.r),.62); pm=cov(al-4.55,.06,aw.x)*.45; }
+        else if(ty>9.5&&ty<10.5){ // boulevard: three lanes each way, a planted strip between
+          float ax=aw.x, as=aw.y, d0=99., d1=99.; if(fl>3.5&&fl<8.){ float k=fl-4.; if(mod(k,2.)>.5)d0=s; if(k>1.5)d1=len-s; } float jn=min(d0,d1)<4.9?0.:1., m0=smoothstep(5.,9.,min(s,len-s)), ln=(al-2.35)/3.6;
+          if(ln>0.&&ln<3.){ float f=abs(fract(ln)-.5)*3.6; c*=1.-.2*smoothstep(.5,.0,abs(f-.82)); c*=1.-.1*smoothstep(.45,0.,f); }
+          yel=cov(al-2.42,.07,ax)*jn; pm=max(cov(al-5.95,.07,ax),cov(al-9.55,.07,ax))*max(dash(s,9.,3.2,as),(d0<16.&&lat<0.||d1<16.&&lat>0.)?1.:0.)*jn; pm=max(pm,cov(al-13.15,.07,ax)*jn);
+          float zb=max(step(.6,d0)*step(d0,3.5),step(.6,d1)*step(d1,3.5)); if(zb>0.){ float z=mod(lat+.55,1.1)-.55; pm=max(pm,cov(z,.29,ax)*step(al,14.7)); yel=0.; } if(d1>4.3&&d1<4.75&&lat>.2||d0>4.3&&d0<4.75&&lat<-.2)pm=max(pm,step(al,13.2));
+          float gr=smoothstep(1.86,1.80,al)*m0, kb=smoothstep(2.12,2.06,al)*m0-gr; c=mix(c,vec3(.32,.315,.30)*(.7+.45*n1.r),max(kb,0.)); if(gr>0.){ c=mix(c,mix(vec3(.045,.085,.02),vec3(.085,.115,.03),n1.r)*(.6+.7*n0.r)*(.72+.5*dt.b),gr); wetK=mix(1.,.2,gr); rv+=.3*gr; } }
+        else if(ty>10.5&&ty<11.5){ // slip ramp: one lane, one way
+          float ax=aw.x, as=aw.y, f=abs(al-.82); c*=1.-.2*smoothstep(.5,.0,f); pm=cov(lat-4.05,.08,ax); yel=cov(lat+4.05,.08,ax)*(1.-fl); }
+        else if(ty>25.5&&ty<26.5){ // parking bays: x along the row, y from the closed end
+          c=mix(c,vec3(.085,.084,.082)*(.7+.5*n1.r),.35); pm=max(cov(mod(lat+1.35,2.7)-1.35,.05,aw.x),cov(s-.05,.05,aw.y))*.85; float oil=smoothstep(1.,.2,length(vec2((fract(lat/2.7)-.5)*2.7,s-2.4)))*step(.5,h21(floor(vec2(lat/2.7,n2.r*3.)))); c*=1.-.3*oil; }
         float wr=smoothstep(.28,.62,n0.r*.55+n1.r*.6)*.9+.1; wr=mix(wr,.82,smoothstep(20.,120.,dist)); c=mix(c,vec3(.60,.60,.57),pm*wr*.86); c=mix(c,vec3(.56,.36,.045),yel*wr*.9); R=clamp(mix(.94,.80,smoothstep(.3,.75,n1.r*.7+n2.r*.3))+(dt.b-.5)*.10*near+rv-.12*max(pm,yel),.34,1.);
         gRefl=.0;
       } else if(ty<10.){ float al=clamp((abs(lat)-4.)*.3,0.,1.); vec3 g=mix(vec3(.13,.105,.078),vec3(.085,.082,.045),smoothstep(.35,.7,n1.r)); c=g*(.6+.8*n0.r); R=.97; bump=.7; wetK=.3; }

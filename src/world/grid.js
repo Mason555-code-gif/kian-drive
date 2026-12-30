@@ -18,7 +18,9 @@ export class Grid {
     this.uR = Math.max(-this.U[0], this.U[this.nu - 1]); this.vR = Math.max(-this.V[0], this.V[this.nv - 1]);
   }
   // Superellipse radius: <1 inside the built-up area.
-  rad(u, v) { return Math.pow(Math.pow(Math.abs(u / this.uR), 3.2) + Math.pow(Math.abs(v / this.vR), 3.2), 1 / 3.2); }
+  rad(u, v) { if (this.rim) return Math.hypot(u, v) / this.rimAt(u, v); return Math.pow(Math.pow(Math.abs(u / this.uR), 3.2) + Math.pow(Math.abs(v / this.vR), 3.2), 1 / 3.2); }
+  // A city without a street grid gives its outline as a distance from the centre for every direction
+  rimAt(u, v) { const T = this.rim, n = T.length, a = (Math.atan2(v, u) / (2 * Math.PI) + 1) * n, i = Math.floor(a), t = a - i; return T[i % n] * (1 - t) + T[(i + 1) % n] * t; }
   off(u, v, o) {
     const A = this.warpAmp; if (!A) { o[0] = 0; o[1] = 0; return o; }
     const m = A * smooth(this.warpIn, this.warpIn + 900, Math.hypot(u, v));
@@ -36,6 +38,7 @@ export class Grid {
   }
   // Steep towns give a height for every crossing: level at the crossing, an even slope between
   h(u, v) {
+    if (this.ht) { const T = this.ht, x = Math.min(T.n - 3.001, Math.max(1, (u - T.u) / T.s + 1)), y = Math.min(T.m - 3.001, Math.max(1, (v - T.v) / T.s + 1)), i = x | 0, j = y | 0, a = x - i, b = y - j, a2 = a * a, a3 = a2 * a, b2 = b * b, b3 = b2 * b, c0 = (1 - 3 * a + 3 * a2 - a3) / 6, c1 = (4 - 6 * a2 + 3 * a3) / 6, c2 = (1 + 3 * a + 3 * a2 - 3 * a3) / 6, c3 = a3 / 6, A = T.T, R = (k) => A[k - 1] * c0 + A[k] * c1 + A[k + 1] * c2 + A[k + 2] * c3, o = j * T.n + i; return (R(o - T.n) * (1 - 3 * b + 3 * b2 - b3) + R(o) * (4 - 6 * b2 + 3 * b3) + R(o + T.n) * (1 + 3 * b + 3 * b2 - 3 * b3) + R(o + 2 * T.n) * b3) / 6; }
     if (this.hn) { const R = (A, W, x, n, o) => { let i = Math.min(n - 2, Math.max(0, this.find(A, x))), a = A[i], b = A[i + 1], l = b - a, t = Math.min(l, Math.max(0, x - a)), f0 = W[i] + 1, f1 = l - W[i + 1] - 1, e = 13, S = f1 - f0 - e; let k; if (t <= f0) k = 0; else if (t >= f1) k = 1; else { const q = t - f0; k = q < e ? (q * q) / (2 * e * S) : t > f1 - e ? 1 - ((f1 - t) * (f1 - t)) / (2 * e * S) : (q - e / 2) / S; } o[0] = i; o[1] = k; }, p = this._a || (this._a = [0, 0]), q = this._b || (this._b = [0, 0]); R(this.U, this.uw, u, this.nu, p); R(this.V, this.vw, v, this.nv, q); const H = this.hn, w = this.nu, o = q[0] * w + p[0], s = p[1], t = q[1]; return (H[o] * (1 - s) + H[o + 1] * s) * (1 - t) + (H[o + w] * (1 - s) + H[o + w + 1] * s) * t; }
     return this.h0 + this.gu * u + this.gv * v + this.amp * Math.sin(u / 390 + 1.3) * Math.sin(v / 440 + 0.4);
   }
@@ -43,8 +46,8 @@ export class Grid {
   yaw(u, v) { const a = [0, 0], b = [0, 0]; this.toWorld(u - 2, v, a); this.toWorld(u + 2, v, b); return Math.atan2(b[1] - a[1], b[0] - a[0]); }
   lotAt(i, j) { return i < 0 || j < 0 || i >= this.bw || j >= this.bh ? -1 : this.lot[j * this.bw + i]; }
   // Road segment existence. A road survives when it borders a block and is not swallowed by a merged lot.
-  hasH(i, j) { const a = this.lotAt(i, j - 1), b = this.lotAt(i, j); return i >= 0 && i < this.bw && (a >= 0 || b >= 0) && a !== b; }
-  hasV(i, j) { const a = this.lotAt(i - 1, j), b = this.lotAt(i, j); return j >= 0 && j < this.bh && (a >= 0 || b >= 0) && a !== b; }
+  hasH(i, j) { if (this.free) return false; const a = this.lotAt(i, j - 1), b = this.lotAt(i, j); return i >= 0 && i < this.bw && (a >= 0 || b >= 0) && a !== b; }
+  hasV(i, j) { if (this.free) return false; const a = this.lotAt(i - 1, j), b = this.lotAt(i, j); return j >= 0 && j < this.bh && (a >= 0 || b >= 0) && a !== b; }
   find(A, x) { let lo = 0, hi = A.length - 1; if (x < A[0]) return -1; if (x >= A[hi]) return hi; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (A[m] <= x) lo = m; else hi = m; } return lo; }
   // Surface under (u,v): 0 none, 1 road, 2 sidewalk/yard slab, 3 water. Returns height via this.outY and lawns via this.outG.
   surf(u, v) {
@@ -53,7 +56,7 @@ export class Grid {
     if (L >= 0) {
       const l = this.lots[L];
       if (u > l.u0 && u < l.u1 && v > l.v0 && v < l.v1) {
-        if (l.site !== undefined) { const k = this.sites[l.site].at(u, v); if (!k) return 1; if (k === 3) return 3; this.outY = y + CURB; this.outLot = L; this.outG = k === 2; return 2; }
+        if (l.site !== undefined) { const k = this.sites[l.site].at(u, v); if (k < 0) return 0; if (!k) return 1; if (k === 3) return 3; this.outY = y + CURB; this.outLot = L; this.outG = k === 2; return 2; }
         const r = l.rc, dx = Math.max(l.u0 + r - u, u - (l.u1 - r), 0), dy = Math.max(l.v0 + r - v, v - (l.v1 - r), 0);
         if (dx * dx + dy * dy <= r * r || dx === 0 || dy === 0) { this.outY = y + CURB; this.outLot = L; const q = this.majors ? 4.5 : 2.6; this.outG = !!GRASS[l.type] && u > l.u0 + q && u < l.u1 - q && v > l.v0 + q && v < l.v1 - q; return 2; }
       }

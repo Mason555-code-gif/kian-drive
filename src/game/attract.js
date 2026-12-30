@@ -1,6 +1,6 @@
 // The live view behind the main menu: slow passes over the sights of Kian, with traffic and people going about their day.
 import { wrapPi } from '../math.js';
-const SHOTS = [['Arc de Kian', 118, 40, 22, 0.55], ['Kian Tower', 250, 34, 105, 0.5], ['Kian Cathedral', 92, 40, 20, 0.6], ['Glass Pyramid', 92, 34, 6, 0.6], ['Kingsmere Palace', 105, 24, 10, 0.5], ['Union Column', 105, 46, 24, 0.6], ['Marina Wheel', 130, 26, 26, 0.45]];
+const SHOTS = [['Arc de Kian', 190, 46, 38, 0.5], ['Kian Tower', 250, 34, 105, 0.5], ['Kian Cathedral', 92, 40, 20, 0.6], ['Glass Pyramid', 92, 34, 6, 0.6], ['Kingsmere Palace', 105, 24, 10, 0.5], ['Union Column', 105, 46, 24, 0.6], ['Marina Wheel', 130, 26, 26, 0.45]];
 const LEN = 17;
 
 export class Attract {
