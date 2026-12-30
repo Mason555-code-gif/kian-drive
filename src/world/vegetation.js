@@ -5,10 +5,10 @@ import { rng, hash2, lerp } from '../math.js';
 import { LANDFN } from './materials.js';
 import { TOUCH } from '../gfx/pipeline.js';
 import { HALF, N, CELL } from './plan.js';
-import { fold } from './isle.js';
+import { fold, ISLE } from './isle.js';
 import { cull, planes, ball } from '../gfx/passes.js';
 
-const PATCH = 512, NEAR = 105;
+const PATCH = 512, NEAR = 105, ROW0 = Math.floor((ISLE.z0 + HALF) / PATCH), ROW1 = Math.floor((ISLE.z1 + HALF) / PATCH);
 // ---- leaf atlas painted once on a canvas: broadleaf, birch, conifer, palm
 function leafAtlas() {
   const S = 512, K = TOUCH ? 1 : 2, c = document.createElement('canvas'); c.width = S * 4 * K; c.height = S * K; const x = c.getContext('2d'), r = rng(5); x.scale(K, K);
@@ -81,7 +81,7 @@ export class Vegetation {
   }
   update(cam, budget = 1) {
     const R = this.uFar.value = 2100 * this.view, px = cam.position.x, pz = cam.position.z, c = Math.ceil(R / PATCH), pi = Math.floor((px + HALF) / PATCH), pj = Math.floor((pz + HALF) / PATCH); let todo = 0;
-    for (let ring = 0; ring <= c; ring++) for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue; const a = pi + i, b = pj + j; if (a < 0 || b < 0 || a > 19 || (b > 19 && (!this.world.isle || b < 30 || b > 32))) continue; const cx = -HALF + (a + 0.5) * PATCH, cz = -HALF + (b + 0.5) * PATCH; if (Math.hypot(cx - px, cz - pz) > R + PATCH * 0.7) continue; const k = a * 64 + b; if (!this.patches.has(k)) { if (budget-- > 0) { this.patches.set(k, this.makePatch(k)); this.last.x = 1e9; } else todo++; } }
+    for (let ring = 0; ring <= c; ring++) for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue; const a = pi + i, b = pj + j; if (a < 0 || b < 0 || a > 19 || (b > 19 && (!this.world.isle || b < ROW0 || b > ROW1))) continue; const cx = -HALF + (a + 0.5) * PATCH, cz = -HALF + (b + 0.5) * PATCH; if (Math.hypot(cx - px, cz - pz) > R + PATCH * 0.7) continue; const k = a * 64 + b; if (!this.patches.has(k)) { if (budget-- > 0) { this.patches.set(k, this.makePatch(k)); this.last.x = 1e9; } else todo++; } }
     for (const [k, p] of this.patches) if (p.mesh) { const s = p.mesh.geometry.boundingSphere, d = Math.hypot(s.center.x - px, s.center.z - pz); p.mesh.visible = d < R + PATCH; if (d > R + PATCH * 3) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); this.patches.delete(k); } }
     if (Math.hypot(px - this.last.x, pz - this.last.z) > 6) {
       this.last.copy(cam.position); const cnt = [0, 0, 0, 0], m = this._m || (this._m = new THREE.Matrix4()), qn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(); this.hits = [];

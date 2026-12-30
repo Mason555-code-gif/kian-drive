@@ -61,7 +61,7 @@ export class MiniMap {
     const r = drv && g.veh.road, nm = (r && r.line >= 0 && r.name) || g.place || '', t = g.way && g.routeLen ? `${far(g.routeLen)} to go` : nm; if (t !== this.t) this.name.textContent = this.t = t;
   }
 }
-const REGIONS = [['Kian Ring', 0, -2990], ['Mallory Bay Bridge', BAY.x, 1690], ['Halden Circuit', CIRCUIT.x - 60, CIRCUIT.z], ['Kestrel Airfield', AIRFIELD.x, AIRFIELD.z + 175], ['Mount Halden', -560, -3760], ['Mirror Lake', LAKE.x + 520, LAKE.z + 120], [ISLE.bridge, 230, 5000], [ISLE.name, 150, ISLE.z - ISLE.R, 4]];
+const REGIONS = [['Kian Ring', 0, -2990], ['Mallory Bay Bridge', BAY.x, 1690], ['Halden Circuit', CIRCUIT.x - 60, CIRCUIT.z], ['Kestrel Airfield', AIRFIELD.x, AIRFIELD.z + 175], ['Mount Halden', -560, -3760], ['Mirror Lake', LAKE.x + 520, LAKE.z + 120], [ISLE.bridge, 230, 4800], [ISLE.name, 150, ISLE.z - ISLE.R, 4]];
 const SETS = { areas: 'Areas', sights: 'Landmarks', dealer: 'Dealerships', stops: 'Shops, fuel, mods' };
 export class BigMap {
   constructor(game, sat, mini, api) {
