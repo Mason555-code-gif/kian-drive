@@ -56,6 +56,8 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 
 Everything the player reads, speeds and road distances alike, is half the simulation's own number, because that is how fast the driving feels. `src/game/units.js` holds the scale. Lengths in this file and speeds in `tools` are the simulation's own.
 
+The top speeds of all cars are halved with it, for balance. Acceleration from 0 to 60 km/h is not: up to 60 on the speedometer every car is as quick as the real one is to 60 km/h (`T60` in `src/cars/data.js`), and first gear lasts exactly that long. Above 60 the simulation is on its own again.
+
 ### Drifting
 
 Hold the handbrake and steer: the steering sets how far the tail comes out, and it comes out further the faster the car is going. Let go of the handbrake and the tyres grip again within about half a second. With Driving help set to Off the handbrake is unassisted and will spin the car.
@@ -89,7 +91,7 @@ WebGL 2 through three.js, with procedural noise and relief on every surface, rou
 
 Run `node tools/stamp.mjs` before publishing a change. It writes a version and the list of game files into `index.html`, which uses them at start-up to make sure a browser never mixes old and new files.
 
-`node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
+`node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed, and its launch to 60 on the speedometer with the real car's 0 to 60 km/h. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
 
 The three songs in `assets/music` belong to their artists and record companies and are not covered by any licence in this repository.
 

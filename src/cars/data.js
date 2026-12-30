@@ -69,8 +69,13 @@ export const ABOUT = {
 };
 // Launch grip tuned so the simulation reproduces the published 0-100 time.
 const LG = {gt3rs: 1.12, r34: 1.05, mifa9: 1.44, w1: 1.46, mc750s: 1.38, p1: 1.35, senna: 1.28, roadster: 2.28, f40: 1.07, sf90: 1.09, revuelto: 1.16, sto: 1.21, chiron: 1.24, jesko: 1.61, u9x: 1.53, supra: 1.32, rx7: 1.21, r35: 1.55, typer: 1.29, sti: 0.87, m4: 1.39, g63: 1.02, rs6: 1.01, taycan: 1.35, gti: 1.17, gt500: 1.63, c8: 1.44, hellcat: 1.57};
+// Real 0 to 60 km/h in seconds. In the game this is the time to 60 on the speedometer.
+// Measured runs of the car itself (auto motor und sport, sport auto, FastestLaps): gt3rs, sto, taycan, gti, r35, p1.
+// From measured runs of a close relative, scaled to this car's 0 to 100 time: rx7, sf90, rs6, m4, typer, c8, gt500, hellcat, g63, supra. The Roadster follows Tesla's own 0 to 60 mph figures.
+// The rest is where the simulation passes 60 km/h on its way to the published 0 to 100 time; for the measured cars that comes within a few hundredths. r34 and sti are a little slower than that, as manual cars of their age were.
+const T60 = { gt3rs: 1.7, r34: 2.2, mifa9: 4.5, w1: 1.67, mc750s: 1.65, p1: 1.6, senna: 1.68, roadster: 0.99, f40: 2.3, sf90: 1.42, revuelto: 1.41, sto: 1.7, chiron: 1.35, jesko: 1.48, u9x: 1.4, supra: 2.4, rx7: 2.4, r35: 1.5, typer: 2.9, sti: 2.3, m4: 2.2, g63: 2.23, rs6: 1.84, taycan: 1.45, gti: 3.1, gt500: 1.97, c8: 1.55, hellcat: 2.12 };
 export const STATS = {};
-for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, eng, price, df] = D[id]; STATS[id] = { ps, nm, idle, red, gears, drv, kg, top, t100, fw, ...eng, price, df, lg: LG[id] || 1 }; }
+for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, eng, price, df] = D[id]; STATS[id] = { ps, nm, idle, red, gears, drv, kg, top, t100, fw, ...eng, price, df, lg: LG[id] || 1, t60: T60[id] }; }
 
 // Upgrade catalogue. fx multiplies or adds onto the stats.
 export const PARTS = {
@@ -89,24 +94,25 @@ export const PARTS = {
 // Nitrous by stage: k extra power, push extra shove (g), t seconds in a full tank, fill seconds to refill, top extra top speed.
 export const NOS = [null, { k: 0.35, push: 0.1, t: 2.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 3.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 5.5, fill: 14, top: 0.1 }];
 // The Roadster has no nitrous. Its cold-gas thrusters are always fitted: cold marks the gas, fly is how many seconds a full tank keeps the car in the air.
-export const HPCG = { cold: 1, k: 0, push: 1.15, t: 9, fill: 12, top: 0.12, fly: 60, pts: 30 };
+// gain: how much quicker they make the launch, from Tesla's own runs to 60 mph: 1.6 s without and 0.81 s with them, which is 0.99 s and 0.5 s to 60 km/h.
+export const HPCG = { cold: 1, k: 0, push: 1.15, t: 9, fill: 12, top: 0.12, fly: 60, gain: 1 / (0.81 * 0.6214) - 1 / (1.6 * 0.6214) };
 export const newMods = () => ({ nitro: 0, engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
 // Stats with upgrades applied.
 export function tuned(id, m) {
   const s = { ...STATS[id] }; if (!m) return s; const t = m.tune || {}, f = (k) => PARTS[k].fx[m[k] || 0] || 0, pw = (1 + f('engine')) * (1 + f('turbo')) * (1 + f('exhaust')) * (1 + f('ecu')) * (0.92 + 0.08 * (t.boost ?? 1));
   s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.nos = id === 'roadster' ? HPCG : NOS[m.nitro || 0] || null; s.base = STATS[id];
-  s.topE = s.top * Math.cbrt(pw); return s;
+  s.topE = s.top * Math.cbrt(pw); s.t60 = STATS[id].t60 * Math.pow((STATS[id].ps / STATS[id].kg) / (s.ps / s.kg), 0.62) * Math.pow(1 / s.grip, 0.35); return s;
 }
 // Measured on the game's own test pad (node tools/physcheck.mjs table): cornering in g, metres to stop from 100 km/h.
 const PAD = { gt3rs: [2.36, 32.5], r34: [1.87, 37.9], mifa9: [1.34, 57.4], w1: [2.37, 31.9], mc750s: [2.14, 34.7], p1: [2.22, 33.9], senna: [2.39, 32.4], roadster: [1.96, 36.2], f40: [1.99, 36.7], sf90: [2.01, 35.5], revuelto: [1.95, 36.5], sto: [2.14, 34.5], chiron: [1.89, 38.1], jesko: [2.31, 32.1], u9x: [1.96, 37], supra: [1.85, 39.3], rx7: [1.86, 38.8], r35: [1.9, 37], typer: [1.76, 40.6], sti: [1.73, 40.8], m4: [1.85, 39.7], g63: [1.53, 50.9], rs6: [1.7, 42.3], taycan: [1.67, 43.2], gti: [1.73, 41.5], gt500: [1.88, 39.2], c8: [1.97, 37.2], hellcat: [1.75, 42] };
-const all = Object.keys(D), BEST = { top: Math.max(...all.map((i) => STATS[i].top)), t100: Math.min(...all.map((i) => STATS[i].t100)), lat: Math.max(...all.map((i) => PAD[i][0])), stop: Math.min(...all.map((i) => PAD[i][1])) };
+const all = Object.keys(D), BEST = { top: Math.max(...all.map((i) => STATS[i].top)), t60: Math.min(...all.map((i) => STATS[i].t60)), lat: Math.max(...all.map((i) => PAD[i][0])), stop: Math.min(...all.map((i) => PAD[i][1])) };
 // Bars and an overall performance index. The best car as it leaves the factory sets 100 in each bar and every other car gets its exact share of that:
 // half the top speed is half the points. Upgrades can go past 100. boost: points the Roadster's thrusters add to its acceleration.
 export function rating(id, m) {
-  const s = tuned(id, m), b = STATS[id], P = PAD[id], pwr = s.ps / s.kg, bp = b.ps / b.kg, t = b.t100 * Math.pow(bp / pwr, 0.62) * Math.pow(1 / (s.grip || 1), 0.35), top = (s.topE || s.top) / (1 + ((s.final || 1) - 1) * 0.6);
+  const s = tuned(id, m), b = STATS[id], P = PAD[id], t = s.t60, top = (s.topE || s.top) / (1 + ((s.final || 1) - 1) * 0.6);
   const base = 1.0 + (b.df > 0 ? Math.min(0.16, b.df / 5000) : -0.04) - Math.max(0, b.kg - 1500) / (b.drv === 'FWD' ? 5000 : 8000) + (b.price > 200000 ? 0.09 : b.price > 70000 ? 0.05 : 0), g = base * (s.grip || 1) * (1 + (s.df - b.df) / 5000) * (1 + (b.kg - s.kg) / 9000), br = g * (0.86 + 0.14 * (s.brake || 1));
-  const r = { speed: (100 * top) / BEST.top, accel: (100 * BEST.t100) / t, grip: (100 * P[0] * g) / (BEST.lat * base), brake: (100 * BEST.stop * br) / (P[1] * base), boost: id === 'roadster' ? HPCG.pts : 0, t100: t, top, hp: s.ps, nm: s.nm, kg: s.kg, g };
-  r.pi = Math.round(r.speed * 3 + r.accel * 3 + r.grip * 2 + r.brake * 2); r.cls = r.pi >= 950 ? 'X' : r.pi >= 850 ? 'S2' : r.pi >= 725 ? 'S1' : r.pi >= 620 ? 'A' : r.pi >= 555 ? 'B' : r.pi >= 450 ? 'C' : 'D'; return r;
+  const r = { speed: (100 * top) / BEST.top, accel: (100 * BEST.t60) / t, grip: (100 * P[0] * g) / (BEST.lat * base), brake: (100 * BEST.stop * br) / (P[1] * base), boost: id === 'roadster' ? 100 * BEST.t60 * HPCG.gain : 0, t60: t, top, hp: s.ps, nm: s.nm, kg: s.kg, g };
+  r.pi = Math.round(r.speed * 3 + r.accel * 3 + r.grip * 2 + r.brake * 2); r.cls = r.pi >= 950 ? 'X' : r.pi >= 845 ? 'S2' : r.pi >= 720 ? 'S1' : r.pi >= 620 ? 'A' : r.pi >= 555 ? 'B' : r.pi >= 450 ? 'C' : 'D'; return r;
 }
 export const gripOf = (id, m) => rating(id, m).g;
 // Rim styles offered in the mod shop.

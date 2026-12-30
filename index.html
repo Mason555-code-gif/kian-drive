@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap">
 <link rel="preload" as="image" href="assets/load/tokyo.webp" type="image/webp">
-<link rel="stylesheet" href="css/ui.css?v=f84419d9">
+<link rel="stylesheet" href="css/ui.css?v=9a4b232b">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -27,7 +27,7 @@
     <p id="bootsong"><i class="disc" aria-hidden="true"></i><span><b>Tokyo Bonus Track</b><small id="bootnote"></small></span></p>
   </header>
   <footer class="bfoot">
-    <div id="boottip"><p><b id="bootcar">Nissan Skyline GT-R</b><span id="bootplace">Rainbow Run, Tokyo</span></p><p id="bootfine"></p></div>
+    <div id="boottip"><p><b id="bootcar">Nissan Skyline GT-R</b><span id="bootplace">Rainbow Run, Tokyo</span></p><p id="bootfine"></p><p id="boothalf">The top speeds of all cars have been halved for balancing purposes.</p></div>
     <p id="booterr" role="alert" hidden></p>
     <div id="bootpc" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b class="num"><span id="bootkm">0</span><i>%</i></b><span id="bootmsg">Starting up</span></div>
     <p id="bootgo" role="status"></p>
@@ -41,7 +41,7 @@
 // After an update a browser can still hold some of the old files, and old and new ones do not work together.
 // So every file is checked with the server before the game starts. Files that have not changed are not sent again.
 // The version and the list are written by tools/stamp.mjs.
-const V = '62bf8d5e', FILES = `src/cars/body.js src/cars/car.js src/cars/data.js src/cars/material.js src/cars/specs.js src/cars/wheels.js src/cars/worker.js src/game/account.js src/game/attract.js src/game/audio.js src/game/engine-worklet.js src/game/figure.js src/game/firebase-config.js src/game/flight.js src/game/game.js src/game/ids.js src/game/line.js src/game/merge.js src/game/music.js src/game/physics.js src/game/profile.js src/game/traffic.js src/game/units.js src/gfx/core.js src/gfx/fx.js src/gfx/jets.js src/gfx/mirror.js src/gfx/pg.js src/gfx/pipeline.js src/gfx/probe.js src/gfx/sky.js src/gfx/studio.js src/gfx/textures.js src/main.js src/math.js src/race/flow.js src/race/landmarks.js src/race/maps.js src/race/plan.js src/race/race.js src/race/world.js src/ui/account.js src/ui/cars.js src/ui/dom.js src/ui/home.js src/ui/hud.js src/ui/lineclock.js src/ui/load.js src/ui/map.js src/ui/menu.js src/ui/player.js src/ui/quality.js src/ui/race.js src/ui/touch.js src/world/build.js src/world/fill.js src/world/grid.js src/world/isle.js src/world/materials.js src/world/mesh.js src/world/monuments.js src/world/network.js src/world/plan.js src/world/props.js src/world/quarters.js src/world/sat.js src/world/signs.js src/world/site.js src/world/sitemesh.js src/world/terrain.js src/world/vegetation.js src/world/venues.js src/world/worker.js src/world/world.js lib/clipper.min.js lib/earcut.min.js lib/three.core.min.js lib/three.module.min.js`;
+const V = 'ff48b5e2', FILES = `src/cars/body.js src/cars/car.js src/cars/data.js src/cars/material.js src/cars/specs.js src/cars/wheels.js src/cars/worker.js src/game/account.js src/game/attract.js src/game/audio.js src/game/engine-worklet.js src/game/figure.js src/game/firebase-config.js src/game/flight.js src/game/game.js src/game/ids.js src/game/line.js src/game/merge.js src/game/music.js src/game/physics.js src/game/profile.js src/game/traffic.js src/game/units.js src/gfx/core.js src/gfx/fx.js src/gfx/jets.js src/gfx/mirror.js src/gfx/pg.js src/gfx/pipeline.js src/gfx/probe.js src/gfx/sky.js src/gfx/studio.js src/gfx/textures.js src/main.js src/math.js src/race/flow.js src/race/landmarks.js src/race/maps.js src/race/plan.js src/race/race.js src/race/world.js src/ui/account.js src/ui/cars.js src/ui/dom.js src/ui/home.js src/ui/hud.js src/ui/lineclock.js src/ui/load.js src/ui/map.js src/ui/menu.js src/ui/player.js src/ui/quality.js src/ui/race.js src/ui/touch.js src/world/build.js src/world/fill.js src/world/grid.js src/world/isle.js src/world/materials.js src/world/mesh.js src/world/monuments.js src/world/network.js src/world/plan.js src/world/props.js src/world/quarters.js src/world/sat.js src/world/signs.js src/world/site.js src/world/sitemesh.js src/world/terrain.js src/world/vegetation.js src/world/venues.js src/world/worker.js src/world/world.js lib/clipper.min.js lib/earcut.min.js lib/three.core.min.js lib/three.module.min.js`;
 const get = (f, ms = 20000) => fetch(f, { cache: 'no-cache', signal: AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))));
 // The version now on the server, if it is another one than this page
 const newer = (ms) => get(location.href.split('#')[0], ms).then((t) => { const m = /const V = '(\w+)'/.exec(t); return m && m[1] !== V ? m[1] : ''; }).catch(() => '');

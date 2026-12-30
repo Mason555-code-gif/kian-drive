@@ -37,7 +37,8 @@ export class Sound {
   // Ultraboost: a crack, a deep drop, and a roar that opens up behind it
   ultraHit() { this.burst(this.white, 'highpass', 3800, 0.6, 0.5, 0.3, 1200); this.burst(this.white, 'bandpass', 260, 0.7, 0.75, 1.1, 2400); this.burst(this.brown, 'lowpass', 420, 0.9, 2.2, 0.9, 45); this.tone(150, 1.1, 0.5, 'sine', 32, 0, this.world); this.tone(76, 0.8, 0.22, 'sawtooth', 27, 0.03, this.world); }
   nosOut() { this.burst(this.white, 'bandpass', 3000, 0.9, 0.12, 0.4, 500); }
-  shift(d) { this.burst(this.white, 'lowpass', d > 0 ? 900 : 600, 1, 0.1, 0.06); }
+  // A gear change: the clunk of the gearbox and, going up on full gas, a crack from the exhaust. The one out of first gear is the hardest.
+  shift(d, gas = 0, first = false) { this.burst(this.white, 'lowpass', d > 0 ? 900 : 600, 1, first ? 0.17 : 0.1, 0.06); if (d > 0 && gas > 0.6 && this.eng) this.eng.port.postMessage({ crack: first ? 0.85 : 0.4 }); }
   door() { this.burst(this.brown, 'lowpass', 320, 0.8, 1.1, 0.16); this.burst(this.white, 'bandpass', 1400, 1, 0.12, 0.07); }
   step(soft) { this.burst(this.white, 'lowpass', soft ? 500 : 1100, 0.6, soft ? 0.05 : 0.07, 0.07); }
   ignite(ev) { if (ev) { this.tone(392, 0.5, 0.12, 'sine', 392, 0, this.world); this.tone(587, 0.7, 0.1, 'sine', 587, 0.14, this.world); } else { for (let i = 0; i < 4; i++) setTimeout(() => this.burst(this.brown, 'bandpass', 240, 1.2, 0.7, 0.09), i * 105); } }
