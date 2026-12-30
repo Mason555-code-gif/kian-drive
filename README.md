@@ -24,7 +24,7 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 - **Places to go inside**: 21 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
 - **28 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip. The fastest is the Yangwang U9 Xtreme and the quickest off the line is the Tesla Roadster; the 0 to 100 bars are worked out from every car's own numbers against those two.
-- **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
+- **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In Modify everything can be tried on first: it goes into a cart with a live total, items can be taken out again, and one check-out pays for the lot. Part prices grow with the price of the car. In the stat bars white is the car as built, green what its parts add; nitrous is not counted. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
 - **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
 - Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
@@ -65,6 +65,8 @@ Hold the handbrake and steer: the steering sets how far the tail comes out, and 
 ### Flying
 
 The Tesla Roadster has cold-gas thrusters in place of nitrous: compressed nitrogen blown through ten nozzles. Shift boosts. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground. On an empty tank E and Q still work, but there is no boost.
+
+The Yangwang U9 Xtreme can be fitted with jump suspension, as on the real U9. E (or the Jump button on a phone) makes it squat and spring up to 1.7 m off the road. Nitrous works in the air. It is off in races.
 
 ### On a phone
 

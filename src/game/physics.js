@@ -2,6 +2,7 @@
 // Game frame: +Z forward, +X left, +Y up. No rendering dependencies.
 import { clamp, sat, lerp, smooth } from '../math.js';
 import { scan, roof, thrust } from './flight.js';
+import { leap, spring } from './jump.js';
 
 const G = 9.81, RHO = 1.2, SUB = 1 / 240, SURF = { road: [1, 0.011], walk: [0.95, 0.013], gravel: [0.68, 0.035], grass: [0.6, 0.05], dirt: [0.64, 0.045], water: [0.3, 0.6] };
 // Sideways grip relative to forward grip, and how early each driving-help level steps in.
@@ -24,7 +25,7 @@ const curve = (s) => Math.sin(1.4 * Math.atan(2.085 * s));
 export class Vehicle {
   constructor(world, spec, stat) {
     this.world = world; this.S = spec; this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.acc = 0;
-    this.in = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0 }; this.dr = 0; this.reg = 0; this.ga = 0; this.nos = 1; this.nosOn = 0; this.nosUse = false; this.ultra = false; this.ult = 0; this.steer = 0; this.ds = 0; this.help = 1; this.slide = 0; this.gear = 1; this.rpm = 0; this.shiftT = 0; this.boost = 0; this.wheelOm = 0; this.eOm = 0; this.thr = 0; this.brk = 0; this.auto = true; this.eng = 0; this.lp = 0; this.pick = 1; this.sharp = 1; this.abs = true; this.tc = true; this.esc = true; this.wet = 0; this.brokeLoad = 1;
+    this.in = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0 }; this.dr = 0; this.reg = 0; this.ga = 0; this.nos = 1; this.nosOn = 0; this.nosUse = false; this.ultra = false; this.ult = 0; this.hop = null; this.jc = 1; this.steer = 0; this.ds = 0; this.help = 1; this.slide = 0; this.gear = 1; this.rpm = 0; this.shiftT = 0; this.boost = 0; this.wheelOm = 0; this.eOm = 0; this.thr = 0; this.brk = 0; this.auto = true; this.eng = 0; this.lp = 0; this.pick = 1; this.sharp = 1; this.abs = true; this.tc = true; this.esc = true; this.wet = 0; this.brokeLoad = 1;
     this.W = [0, 1, 2, 3].map((i) => ({ i, f: i < 2, s: i & 1 ? -1 : 1, om: 0, comp: 0, prev: 0, load: 0, sr: 0, sa: 0, slip: 0, on: false, type: 'road', ang: 0, x: 0, y: 0, z: 0, gy: 0, hub: 0 })); this.setStat(stat); this.R = new Float64Array(9); this.basis(); this.hits = []; this.air = 0; this.held = false;
   }
   setStat(st) {
@@ -41,7 +42,7 @@ export class Vehicle {
     this.hl = S.L / 2; this.hw = S.W / 2; this.cz = S.FO + S.WB / 2 - S.L / 2; // body centre relative to the wheelbase centre
   }
   basis() { const [x, y, z, w] = this.q, R = this.R; R[0] = 1 - 2 * (y * y + z * z); R[1] = 2 * (x * y + w * z); R[2] = 2 * (x * z - w * y); R[3] = 2 * (x * y - w * z); R[4] = 1 - 2 * (x * x + z * z); R[5] = 2 * (y * z + w * x); R[6] = 2 * (x * z + w * y); R[7] = 2 * (y * z - w * x); R[8] = 1 - 2 * (x * x + y * y); }
-  place(x, z, yaw, y, roofs = null) { const g = y ?? this.world.ground(x, z, 1e9).y; this.p = [x, g + this.cgh + 0.02, z]; this.q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.basis(); for (const w of this.W) { w.om = 0; w.prev = w.comp = this.xs; w.hub = 0; } this.med = null; this.gear = 1; this.eng = 0; this.lp = 0; this.steer = this.ds = this.slide = this.dr = this.reg = this.ga = this.nosOn = this.ult = 0; this.ultra = false; this.flying = this.sink = false; this.tip = null; this.jet = null; this.roofs = roofs; this.settle(); }
+  place(x, z, yaw, y, roofs = null) { const g = y ?? this.world.ground(x, z, 1e9).y; this.p = [x, g + this.cgh + 0.02, z]; this.q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.basis(); for (const w of this.W) { w.om = 0; w.prev = w.comp = this.xs; w.hub = 0; } this.med = null; this.gear = 1; this.eng = 0; this.lp = 0; this.steer = this.ds = this.slide = this.dr = this.reg = this.ga = this.nosOn = this.ult = 0; this.ultra = false; this.hop = null; this.flying = this.sink = false; this.tip = null; this.jet = null; this.roofs = roofs; this.settle(); }
   settle() { for (let i = 0; i < 60; i++) { this.sample(); this.step(SUB, true); } }
   get yaw() { return Math.atan2(this.R[6], this.R[8]); }
   get fwd() { return this.v[0] * this.R[6] + this.v[1] * this.R[7] + this.v[2] * this.R[8]; }
@@ -74,6 +75,7 @@ export class Vehicle {
     // nitrous: a tank that empties while the button is held and fills again as the car moves, quicker in a drift
     // an ultraboost empties a full tank by itself, three times as fast and with twice the push; only the brake stops it early
     const N = this.st.nos; if (!I.nos) this.nosDry = false; this.nosUse = !!(N && (I.nos || this.ultra) && !this.nosDry && this.nos > 0 && brk < 0.2 && this.gear !== -1); if (!this.nosUse) this.ultra = false; if (this.nosUse) { thr = 1; this.nos -= (dt / N.t) * (this.ultra ? ULTRA.drain : 1); if (this.nos <= 0) { this.nos = 0; this.nosDry = true; this.nosUse = false; } } else if (N && !this.flying && this.nos < 1 && (av > 1 || N.cold)) this.nos = Math.min(1, this.nos + (dt / N.fill) * (this.dr > 0.5 && !N.cold ? 3 : 1));
+    if (this.st.jump && this.jc < 1 && !this.hop) this.jc = Math.min(1, this.jc + dt / this.st.jump.fill);
     if (N && N.cold) this.air4(dt, N); this.nosOn = clamp(this.nosOn + (this.nosUse ? dt / 0.12 : -dt / 0.25), 0, 1); this.ult = clamp(this.ult + (this.ultra ? dt / 0.1 : -dt / 0.3), 0, 1);
     if (this.auto) { if (this.gear === -1) { if (thr > 0.1 && v > -0.6) this.gear = 1; else { const t = thr; thr = brk; brk = t; } } else if (brk > 0.1 && v < 0.6 && thr < 0.1) { this.gear = -1; thr = brk; brk = 0; } } else if (this.gear === -1) { thr = I.thr; }
     this.thr = thr; this.brk = brk; this.rev = this.gear === -1; if (this.shiftT > 0) this.shiftT -= dt;
@@ -89,6 +91,8 @@ export class Vehicle {
     const hw = sat((om * this.cogs[Math.max(0, this.gear - 1)]) / this.redW), hear = this.rev || this.ev ? (this.rev ? wheel : om * this.cogs[Math.max(0, this.gear - 1)]) : Math.max(idle, this.redW * (this.gear === 1 ? hw + 0.3 * thr * Math.pow(1 - hw, 1.5) : hw));
     const rpm = (hear * 30) / Math.PI; this.rpm += (Math.max(rpm, 0) - this.rpm) * (1 - Math.exp(-dt * (this.shiftT > 0 ? 12 : 30))); const tb = this.st.type === 'turbo' ? thr * smooth(0.18, 0.42, this.eOm / this.redW) : 0; const pb = this.boost; this.boost += (tb - this.boost) * (1 - Math.exp(-dt * (tb > this.boost ? 3.2 : 7))); if (pb > 0.55 && thr < 0.2 && !this.bov) { this.bov = 1; } if (thr > 0.5) this.bov = 0;
   }
+  // Spring off the road (U9 Xtreme). Returns whether it did.
+  leap() { return leap(this); }
   // The whole tank at once. Returns whether it went off.
   fire() { const N = this.st.nos; if (!N || this.ultra || this.flying || this.brk > 0.2 || this.gear === -1) return false; this.nos = 1; this.nosDry = false; this.ultra = true; return true; }
   // Taking off, burning gas in the air, sinking slowly on an empty tank when no key is held, and touching down
@@ -119,7 +123,7 @@ export class Vehicle {
       scx += lx * Fy; scz += lz * Fy; const rolly = -this.cgh * 0.85, gx = fx * Fx + lx * Fy, gy = fy * Fx + ly * Fy, gz = fzz * Fx + lz * Fy; F[0] += gx; F[1] += gy; F[2] += gz; T[0] += rolly * gz - w.rz * gy; T[1] += w.rz * gx - w.rx * gz; T[2] += w.rx * gy - rolly * gx; Fd += Fx;
     }
     // aero
-    const sp = this.speed, q = 0.5 * RHO * sp; if (sp > 0.1) { const cd = this.CdA * q; F[0] -= cd * this.v[0]; F[1] -= cd * this.v[1]; F[2] -= cd * this.v[2]; const L = this.flying ? 0 : this.cl * v * v; F[0] -= R[3] * L; F[1] -= R[4] * L; F[2] -= R[5] * L; }
+    const sp = this.speed, q = 0.5 * RHO * sp; if (sp > 0.1) { const cd = this.CdA * q; F[0] -= cd * this.v[0]; F[1] -= cd * this.v[1]; F[2] -= cd * this.v[2]; const L = this.flying ? 0 : this.cl * v * v * (this.hop && this.hop.ph ? 0.25 : 1) /* most downforce is made by the floor close to the road */; F[0] -= R[3] * L; F[1] -= R[4] * L; F[2] -= R[5] * L; }
     const down = W.reduce((s, w) => s + (w.on ? 1 : 0), 0); if (this.flying) this.air = 0; else if (!down) this.air += dt; else if (this.air > 0) { if (this.air > 0.25) this.landed = this.air; this.air = 0; }
     // stability aid: steer the yaw rate toward what the driver asked for
     const dr = quiet || down < 3 ? 0 : this.dr * sat((sp - 2.5) / 2.5); if (dr > 0) { const ux = this.v[0] / sp, uz = this.v[2] / sp, al = (F[0] * uz - F[2] * ux) / m, out = this.gt * this.ga < 0 ? 0 : Math.sign(this.ga) * sat(Math.abs(this.ga) * 3) * (1 - Math.abs(this.ds)), aw = clamp(this.ds + out, -1, 1) * Math.min((1 + (this.dk - 1) * this.sharp) * this.ag, sp * sp / lerp(10, 5, this.dq)), ad = clamp(aw - al, -this.dk * this.ag, this.dk * this.ag) * 0.92 * dr; { const rub = this.in.hand && this.ask > 0.2 && sp > 9 ? 2.6 * this.dr * m : 0; F[0] -= rub * ux; F[2] -= rub * uz; } F[0] += m * ad * uz; F[2] -= m * ad * ux; const k0 = clamp((this.gt - this.ga) * (out ? 3 : lerp(3.2, 4.2, this.dq)), -lerp(1.5, 2.8, this.dq), lerp(1.5, 2.8, this.dq)) + (al + ad) / sp, k = out ? Math.sign(this.ga) * Math.max(k0 * Math.sign(this.ga), -0.15) : k0, yr = this.w[0] * R[3] + this.w[1] * R[4] + this.w[2] * R[5], t = this.I[1] * (k - yr) * 15 * dr; T[0] += R[3] * t; T[1] += R[4] * t; T[2] += R[5] * t; }
@@ -129,7 +133,7 @@ export class Vehicle {
     if (!quiet && down > 2 && sp > 3 && dr < 1 && v > 0) { const ux = this.v[0] / sp, uz = this.v[2] / sp, al = (F[0] * uz - F[2] * ux) / m, yr = this.w[0] * R[3] + this.w[1] * R[4] + this.w[2] * R[5], hb = this.in.hand ? 0.4 : 1, cap = (this.K - 1) * this.ag * (0.2 + 0.8 * this.ask) * (1 - dr) * hb, ad = clamp(sp * (yr + 3 * (this.ga - 0.045 * this.ds)) - al, -cap, cap) * sat((sp - 3) / 3); F[0] += m * ad * uz; F[2] -= m * ad * ux; const drag = Math.min(0, scx * ux + scz * uz) * 0.85 * this.ask * hb * (1 - brk); F[0] -= drag * ux; F[2] -= drag * uz; }
     // brakes: better ones add stopping power at any speed, and every car brakes harder the faster it goes
     if (brk > 0.02 && !quiet && down > 1 && v > 1.5 && !this.rev) { let g = 0; for (const w of W) if (w.on) g += (SURF[w.type] || SURF.dirt)[0] * 0.25; const f = m * G * brk * g * (1 - 0.27 * this.wet) * (this.brkUp * 0.95 + HARD * smooth(27, 90, v) * (1 + this.brkUp)) * sat((v - 1.5) / 3); F[0] -= (this.v[0] / sp) * f; F[2] -= (this.v[2] / sp) * f; this.bite = f / m; } else this.bite = 0;
-    if (nk) { const f = m * G * (N.push * nk + N.k * 0.62 * this.ult) /* the tyres cannot carry twice the engine, so an ultraboost pushes the car itself */ * sat((this.vmax * (1 + N.top * Math.max(1, nk)) - v) / 6); F[0] += R[6] * f; F[1] += R[7] * f; F[2] += R[8] * f; }
+    if (nk) { const f = m * G * (N.push * nk + N.k * (down ? 0.62 * this.ult : 0.62) /* with no wheel on the road all of it goes into the body */) /* the tyres cannot carry twice the engine, so an ultraboost pushes the car itself */ * sat((this.vmax * (1 + N.top * Math.max(1, nk)) - v) / 6); F[0] += R[6] * f; F[1] += R[7] * f; F[2] += R[8] * f; }
     // Launch: whatever the tyres leave short of the real car's pace is pushed on the body. Less of it while turning, sliding or on loose ground, none during a gear change.
     let lp = 0; if (st.t60 && !this.noLaunch && thr > 0.02 && !this.rev && !quiet && down > 1 && R[4] > 0.7 && brk < 0.1 && !this.in.hand && v > -1 && v < V60 + 0.5 && this.shiftT <= 0) {
       let g = 0; for (const w of W) if (w.on) g += (SURF[w.type] || SURF.dirt)[0] * 0.25; const j = N ? Math.min(1, nk) : 0, A0 = V60 / (st.t60 - LAG), A = N && N.cold ? A0 + V60 * N.gain * j : A0 * (1 + (N ? 0.3 * N.k * j : 0)); lp = thr * this.pick * sat((V60 + 0.45 - v) / 0.6) * (1 - 0.6 * this.ask * sat(av / 8)) * (1 - dr) * sat(1.25 - Math.abs(this.slipAngle) * 2) * g * (1 - 0.27 * this.wet);
@@ -137,7 +141,7 @@ export class Vehicle {
     this.lp += (lp - this.lp) * Math.min(1, dt * 14);
     if (this.esc && down > 2 && av > 6 && !quiet && dr < 1) { const want = Math.sign(v) * this.ds * this.lim + (v > 0 ? this.slip2(this.slipAngle) * 1.6 : 0), yr = this.w[0] * R[3] + this.w[1] * R[4] + this.w[2] * R[5], e = want - yr, k = lerp(2.4 + (3.2 + 9 * sat((av - 9) / 30)) * this.help, 0.35, this.slide) * (1 - dr); const t = this.I[1] * e * k; T[0] += R[3] * t; T[1] += R[4] * t; T[2] += R[5] * t; }
     if (!down) { const k = this.I[1] * 0.7; T[0] -= this.w[0] * k; T[1] -= this.w[1] * k * 0.4; T[2] -= this.w[2] * k; }
-    if (this.flying && !quiet) thrust(this, F, dt);
+    if (this.flying && !quiet) thrust(this, F, dt); if (this.hop && !quiet) { let gap = 9; for (const w of W) gap = Math.min(gap, -w.prev); spring(this, F, dt, down, Math.max(0, gap)); if (this.hop && this.hop.ph === 2) for (const w of W) if (!w.on) w.om += (v / S.tr[w.f ? 0 : 1] - w.om) * Math.min(1, dt * 14); }
     // body corners touching the ground (roll-overs, heavy landings)
     if (R[4] < 0.75 || this.air > 0.05 || W.some((w) => w.comp > this.xs + 0.12)) for (let i = 0; i < 8; i++) { const lx = (i & 1 ? 1 : -1) * this.hw * 0.9, lz = (i & 2 ? 1 : -1) * this.hl * 0.92 + this.cz - this.cgz, ly = i & 4 ? S.H * 0.95 - this.cgh : 0.16 - this.cgh, rx = R[0] * lx + R[3] * ly + R[6] * lz, ry = R[1] * lx + R[4] * ly + R[7] * lz, rz = R[2] * lx + R[5] * ly + R[8] * lz, y = this.p[1] + ry; const gy = this.pg ?? (W[0].gy + W[3].gy) / 2; const pen = gy + (n[0] ? 0 : 0) - y; if (pen > 0) { const vx = this.v[0] + this.w[1] * rz - this.w[2] * ry, vy = this.v[1] + this.w[2] * rx - this.w[0] * rz, vz = this.v[2] + this.w[0] * ry - this.w[1] * rx, N = clamp(pen * m * 260 - vy * m * 9, 0, m * 60), sv = Math.hypot(vx, vz) + 0.3, fr = Math.min(N * 0.5, (m * sv) / 3 / dt * 0.1), gx = (-vx / sv) * fr, gz = (-vz / sv) * fr; F[0] += gx; F[1] += N; F[2] += gz; T[0] += ry * gz - rz * N; T[1] += rz * gx - rx * gz; T[2] += rx * N - ry * gx; if (N > m * 5) this.scrape = 1; } }
     for (let i = 0; i < 3; i++) this.v[i] += (F[i] / m) * dt;
