@@ -14,7 +14,7 @@ export function plateTexture(text) {
   let t = plates.get(text); if (t) return t; const c = document.createElement('canvas'); c.width = 1024; c.height = 224; const x = c.getContext('2d'); x.scale(4, 4); x.fillStyle = '#e6e8e4'; x.fillRect(0, 0, 256, 56); x.strokeStyle = '#1c2430'; x.lineWidth = 3; x.strokeRect(3, 3, 250, 50); x.fillStyle = '#1f3f8f'; x.fillRect(5, 5, 20, 46); x.fillStyle = '#11151b'; x.font = '700 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 140, 30, 220);
   t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; plates.set(text, t); return t;
 }
-export const plateFor = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const L = 'ABCDEFGHJKLMNPRSTUVWXYZ'; return `${L[h % 23]}${L[(h >> 5) % 23]}${10 + (h % 89)} ${L[(h >> 9) % 23]}${L[(h >> 13) % 23]}${L[(h >> 17) % 23]}`; };
+export const plateFor = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const L = 'ABCDEFGHJKLMNPRSTUVWXYZ'; return `${L[h % 23]}${L[(h >>> 5) % 23]}${10 + (h % 89)} ${L[(h >>> 9) % 23]}${L[(h >>> 13) % 23]}${L[(h >>> 17) % 23]}`; };
 
 export class Car {
   static async build(factory, id, look, gid) { const c = new Car(id, gid); c.wantRims = look?.rims || null; c.wantWing = look?.wing || null; const o = await factory.ask({ t: 'full', car: id, rims: c.wantRims, wing: c.wantWing }); c.assemble(o); c.factory = factory; c.setLook(look || {}); return c; }
