@@ -2,7 +2,7 @@
 import { Geo, lerp } from '../math.js';
 import { CURB } from './grid.js';
 import { S } from './mesh.js';
-import { SOFT } from './site.js';
+import { SOFT, RISE } from './site.js';
 import { both, minus, union, flat, grow, ribbon, disc, area, along, lengths } from './network.js';
 import earcut from '../../lib/earcut.min.js';
 
@@ -54,7 +54,7 @@ export function buildSite(grid, s, c) {
   fill(s.paths.filter((q) => meet(boxOf(q), c)).map((q) => [...q]), CURB + 0.03, S.GRAVEL);
   // car parks, driveways and lawns inside the blocks
   for (const q of s.pads || []) {
-    if (!inC(q.u, q.v)) continue; const at = (x, y) => [q.u + q.ny * x + q.nx * y, q.v - q.nx * x + q.ny * y], strip = (y0, y1, t, v0 = 0, v1 = 0) => { const n = Math.max(1, Math.ceil(q.w / 9)), m = Math.max(1, Math.ceil((y1 - y0) / 9)), z = (i, j) => { const x = lerp(-q.w / 2, q.w / 2, i / n), a = at(x, lerp(y0, y1, j / m)); return t === S.BAYS ? [a[0], a[1], CURB + 0.04, x + q.w / 2, lerp(v0, v1, j / m)] : [a[0], a[1], CURB + 0.04, a[0], a[1]]; }; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) face([z(i, j), z(i + 1, j), z(i + 1, j + 1), z(i, j + 1)], UP, t); };
+    if (!inC(q.u, q.v)) continue; const at = (x, y) => [q.u + q.ny * x + q.nx * y, q.v - q.nx * x + q.ny * y], strip = (y0, y1, t, v0 = 0, v1 = 0) => { const n = Math.max(1, Math.ceil(q.w / 9)), m = Math.max(1, Math.ceil((y1 - y0) / 9)), z = (i, j) => { const x = lerp(-q.w / 2, q.w / 2, i / n), a = at(x, lerp(y0, y1, j / m)); return t === S.BAYS ? [a[0], a[1], CURB + RISE, x + q.w / 2, lerp(v0, v1, j / m)] : [a[0], a[1], CURB + RISE, a[0], a[1]]; }; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) face([z(i, j), z(i + 1, j), z(i + 1, j + 1), z(i, j + 1)], UP, t); };
     const h = q.d / 2; if (q.t === 15) { const R = q.d > 30 ? [[-h, -h + 4.9, 0, 1], [-4.9, 0, 1, 0], [0, 4.9, 0, 1], [h - 4.9, h, 1, 0]] : [[-h, -h + 4.9, 0, 1], [h - 4.9, h, 1, 0]]; let y = -h; for (const [a, b, v0, v1] of R) { if (a > y + 0.01) strip(y, a, S.LOT); strip(a, b, S.BAYS, v0 * 4.9, v1 * 4.9); y = b; } if (y < h - 0.01) strip(y, h, S.LOT); } else strip(-h, h, q.t === 27 ? S.LOT : q.t === 21 ? S.LAWN : S.PLAZA);
   }
   // parapets where a road crosses the river

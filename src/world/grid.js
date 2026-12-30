@@ -56,7 +56,7 @@ export class Grid {
     if (L >= 0) {
       const l = this.lots[L];
       if (u > l.u0 && u < l.u1 && v > l.v0 && v < l.v1) {
-        if (l.site !== undefined) { const k = this.sites[l.site].at(u, v); if (k < 0) return 0; if (!k) return 1; if (k === 3) return 3; this.outY = y + CURB; this.outLot = L; this.outG = k === 2; return 2; }
+        if (l.site !== undefined) { const k = this.sites[l.site].at(u, v); if (k < 0) return 0; if (!k) return 1; if (k === 3) return 3; this.outY = y + CURB + this.sites[l.site].up; this.outLot = L; this.outG = k === 2; return 2; }
         const r = l.rc, dx = Math.max(l.u0 + r - u, u - (l.u1 - r), 0), dy = Math.max(l.v0 + r - v, v - (l.v1 - r), 0);
         if (dx * dx + dy * dy <= r * r || dx === 0 || dy === 0) { this.outY = y + CURB; this.outLot = L; const q = this.majors ? 4.5 : 2.6; this.outG = !!GRASS[l.type] && u > l.u0 + q && u < l.u1 - q && v > l.v0 + q && v < l.v1 - q; return 2; }
       }

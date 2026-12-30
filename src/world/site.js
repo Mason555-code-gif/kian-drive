@@ -5,6 +5,7 @@ const crossings = (E, x0, y0, x1, y1) => { let n = 0; for (let i = 0; i < E.leng
 const pip = (P, u, v) => { let c = false; for (let i = 0, n = P.length, j = n - 2; i < n; j = i, i += 2) if (P[i + 1] > v !== P[j + 1] > v && u < ((P[j] - P[i]) * (v - P[i + 1])) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
 
 export const SOFT = { park: 1, green: 1, median: 1, houses: 1, hauss: 1, mid: 1, campus: 1, beach: 1 }; // blocks with grass inside the pavement
+export const RISE = 0.04; // car parks, driveways, lawns and shop plots inside a block lie this much above its pavement
 export class Site {
   constructor(o) { Object.assign(this, o); }
   index() {
@@ -20,8 +21,8 @@ export class Site {
   hit(l, u, v) { const p = Math.floor((u - this.u0) / C), q = Math.floor((v - this.v0) / C), k = q * this.W + p, L = this.L[l]; let r = L.base[k]; const E = L.cells.get(k); if (E && crossings(E, this.u0 + (p + 0.5) * C + 0.013, this.v0 + (q + 0.5) * C + 0.017, u, v) & 1) r ^= 1; return r; }
   // -1 outside the city, 0 street, 1 pavement or paved yard, 2 grass, 3 water
   at(u, v) {
-    if (!this.L) this.index(); const out = this.base ? -1 : 0; if (u <= this.u0 || v <= this.v0 || u >= this.u1 || v >= this.v1) return out; if (!this.hit(0, u, v)) return out && !this.hit(3, u, v) ? -1 : 0; if (this.water.length && this.hit(2, u, v)) return 3;
-    const l = this.pd.get(Math.floor(u / 32) * 4096 + Math.floor(v / 32)); if (l) for (let i = 0; i < l.length; i += 2) if (pip(l[i], u, v)) return l[i + 1]; return this.hit(1, u, v) ? 2 : 1;
+    if (!this.L) this.index(); this.up = 0; const out = this.base ? -1 : 0; if (u <= this.u0 || v <= this.v0 || u >= this.u1 || v >= this.v1) return out; if (!this.hit(0, u, v)) return out && !this.hit(3, u, v) ? -1 : 0; if (this.water.length && this.hit(2, u, v)) return 3;
+    const l = this.pd.get(Math.floor(u / 32) * 4096 + Math.floor(v / 32)); if (l) for (let i = 0; i < l.length; i += 2) if (pip(l[i], u, v)) { this.up = RISE; return l[i + 1]; } return this.hit(1, u, v) ? 2 : 1;
   }
   // Block whose pavement is nearest to a point
   block(u, v) { let b = null, bd = 1e9; for (const q of this.blocks) { const B = q.bb; if (u < B[0] - 9 || u > B[2] + 9 || v < B[1] - 9 || v > B[3] + 9) continue; if (pip(q.o, u, v)) return q; const d = Math.hypot(Math.max(B[0] - u, 0, u - B[2]), Math.max(B[1] - v, 0, v - B[3])) + 1; if (d < bd) { bd = d; b = q; } } return b; }
