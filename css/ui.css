@@ -523,3 +523,22 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 @media (orientation:landscape) and (max-height:520px){.gtrack{height:44px;flex:1 1 160px;gap:7px;padding:0 3px 0 5px}.gtrack .pp{width:36px;height:36px}.gtrack .knob{width:40px;height:40px}.gtrack .knob span{font-size:11px}.gt b{font-size:14px}.rbox.pick{padding:14px 18px}.pcars{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));max-height:48vh}}
 /* Ultraboost on the phone's nitrous button */
 .nitro.ultra{--a:#ff2bd6;--b:#c24bff;--c:#fff;--g:rgba(220,70,255,.9)}.nitro.ultra::before{opacity:1;box-shadow:0 0 34px 12px var(--g),0 0 96px 24px rgba(255,60,210,.75)}.nitro.ultra .flow{opacity:1}.nitro.ultra .flow::before{animation-duration:.22s}
+/* The start line of the island loop: a question, the race clock it turns into, and the final time */
+.lc{position:absolute;inset:0;--lb:24px;--lh:40px}.radio-on .lc{--lb:122px}.lc>p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lc[data-s=off]>div,.lc[data-s=done] .lcp,.lc[data-s=ask] .lcc,.lc[data-s=ask]>.lfbg,.lc[data-s=ask]>.lfin,.lc[data-s=run]>.lfbg,.lc[data-s=run]>.lfin{display:none}
+#hud:has(.lc:is([data-s=ask],[data-s=run])) .hint{display:none}
+.lcp{position:absolute;left:calc(50% + var(--lx,0px));width:max-content;bottom:var(--lb);translate:-50% 0;display:grid;place-items:center;overflow:hidden;border-radius:16px;background:rgba(13,14,15,.92);box-shadow:0 0 0 1.5px rgba(255,255,255,.17),0 16px 34px -10px rgba(0,0,0,.65)}
+.lcq{display:flex;align-items:center;gap:20px;padding:9px 9px 9px 22px;white-space:nowrap;font-weight:700;font-size:18px}.lcq>span{padding-top:4px}
+.lc[data-s=run] .lcq{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}.lc[data-s=run] .lcq button{pointer-events:none}
+.lcgo{display:flex;align-items:center;gap:11px;min-height:46px;padding:11px 16px 7px 20px;border-radius:10px;background:var(--green2);color:#fff;font-weight:800;font-size:18px;transition:background .15s,transform .1s}.lcgo:hover{background:#00a070}.lcgo:active{transform:scale(.97)}.lcgo kbd{opacity:.85;margin-top:-4px}
+.lcfill{position:absolute;inset:0;background:var(--green2);opacity:0}
+.lcc{position:relative;padding:14px 20px 13px;height:calc(var(--lh) + 27px)}
+.led{display:block;height:100%;width:auto;overflow:visible}.led path{fill:#ff8a2a;opacity:.085}.led .on{fill:#ffb14d;opacity:1;stroke:rgba(255,116,24,.36);stroke-width:6;paint-order:stroke}
+.lfbg,.lc[data-s=hold] .lfin{background:rgba(13,14,15,.86);box-shadow:0 0 0 1.5px rgba(255,255,255,.17),0 30px 70px -18px rgba(0,0,0,.75);border-radius:26px}.lfbg{position:absolute}.lc[data-s=hold]>.lcp,.lc[data-s=hold]>.lfbg{display:none}
+.lfin{position:absolute;left:50%;top:50%;width:max-content;translate:-50% -50%;display:grid;justify-items:center;gap:clamp(12px,2.6vh,24px);padding:clamp(20px,4.4vh,40px) clamp(24px,4vw,54px) clamp(16px,3.4vh,30px)}
+.lft{position:relative;height:clamp(58px,min(17vh,15vw),142px);transform-origin:100% 100%}.lft .old{position:absolute;right:0;top:0}.lc[data-s=hold] .old{display:none}
+.lfs{display:flex;align-items:center;gap:12px;font-weight:700;font-size:clamp(16px,2.6vh,22px);color:var(--dim)}.lfs .led{height:clamp(22px,4.6vh,38px)}.lfs span{padding-top:5px}
+.touch .lc{--lh:32px;--lb:calc(12px + env(safe-area-inset-bottom,0px))}.touch .radio-on .lc{--lb:calc(74px + env(safe-area-inset-bottom,0px))}.touch .lcgo kbd{display:none}.touch .lcgo{padding-right:20px}.touch .lcq{font-size:16px;gap:14px;padding-left:16px}
+/* On a phone it sits between the steering buttons and the speedometer; upright, above the small buttons */
+@media (orientation:landscape){.touch .lc{--lx:calc(-78px + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2)}}
+@media (orientation:landscape) and (max-width:800px){.touch .lc{--lh:24px}.touch #hud:has(.lc[data-s=ask]) .gauge{opacity:0}.touch .lc[data-s=ask]{--lx:0px}}
+@media (orientation:portrait){.touch .lc{--lx:-66px;--lh:28px;--lb:calc(302px + env(safe-area-inset-bottom,0px))}.touch .radio-on .lc{--lb:calc(368px + env(safe-area-inset-bottom,0px))}.touch .lcq{font-size:14.5px;gap:10px;padding:7px 7px 7px 13px}.touch .lcgo{padding:11px 14px 7px;font-size:16px;min-height:44px}}
