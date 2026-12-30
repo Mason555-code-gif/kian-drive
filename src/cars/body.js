@@ -27,7 +27,7 @@ function rowSpline(C, mir) {
   return (u) => { const i = clamp(Math.floor(u), 0, n - 2), t = u - i, a = g(i - 1), b = C[i], c = C[i + 1], d = g(i + 2); return b.map((v, k) => cr(a[k], v, c[k], d[k], t)); };
 }
 // Plan outline: centripetal spline through [x, z] points, resampled with more points in tight corners.
-function outline(ctrl, n, sm = 3) {
+export function outline(ctrl, n, sm = 3) {
   const m = ctrl.length, g = (i) => (i < 0 ? [ctrl[-i][0], -ctrl[-i][1]] : i >= m ? [ctrl[2 * m - 2 - i][0], -ctrl[2 * m - 2 - i][1]] : ctrl[i]); let P = [];
   for (let i = 0; i < m - 1; i++) { const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2), k = (p, q) => Math.max(1e-4, Math.pow(Math.hypot(p[0] - q[0], p[1] - q[1]), 0.5)); const t0 = 0, t1 = t0 + k(a, b), t2 = t1 + k(b, c), t3 = t2 + k(c, d), S = 24; for (let j = 0; j < S; j++) { const t = lerp(t1, t2, j / S), o = [0, 0]; for (let e = 0; e < 2; e++) { const A1 = ((t1 - t) * a[e] + (t - t0) * b[e]) / (t1 - t0), A2 = ((t2 - t) * b[e] + (t - t1) * c[e]) / (t2 - t1), A3 = ((t3 - t) * c[e] + (t - t2) * d[e]) / (t3 - t2), B1 = ((t2 - t) * A1 + (t - t0) * A2) / (t2 - t0), B2 = ((t3 - t) * A2 + (t - t1) * A3) / (t3 - t1); o[e] = ((t2 - t) * B1 + (t - t1) * B2) / (t2 - t1); } P.push(o); } } P.push(ctrl[m - 1].slice());
   for (let q = 0; q < sm; q++) { const N = P.length, Q = P.map((p, i) => { const a = i ? P[i - 1] : [P[1][0], -P[1][1]], b = i < N - 1 ? P[i + 1] : [P[N - 2][0], -P[N - 2][1]]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; }); P = Q; } P[0][1] = 0; P[P.length - 1][1] = 0;
@@ -240,7 +240,7 @@ export function buildBody(S, hi = 1) {
   for (const g of hi ? S.gaps || [] : []) C.gap(g[0], g[3] === 's' ? smoothLine(g[1]) : g[1], g[2] || {});
   if (hi && cb) lining(C);
   if (hi && cb && S.wipe !== 0) wipers(C, S);
-  if (S.parts) S.parts(C, hi, { oval, rounded, lerp, smoothPoly });
+  if (S.parts) S.parts(C, hi, { oval, rounded, lerp, smooth, smoothPoly });
   if (S.mir) mirror(C, S.mir, hi); for (const e of S.ex || []) C.pipe(e[0], e[1], e[2], e[3], e[4] || 0.12, e[5] || 's', { k: e[6] || 1, n: hi ? 20 : 8 });
   if (S.plate !== 0) { const p = S.plate || {}; if (p.r !== 0) { const y = p.r || 0.5, x = p.rx || L - 0.02; C.box(x, y, 0, 0.012, 0.11, 0.5, 'l', { bev: 0.003, M: 0 }); C.box(x - 0.006, y, 0, 0.012, 0.13, 0.52, 'k', { bev: 0.003, M: 0 }); } }
   return C;

@@ -21,6 +21,7 @@ function simplify(g, cell) {
 function wingFor(S, kind, C) {
   const L = S.L, W = new Coach(); let top = 0, xe = L; for (const t of C.t) for (const v of t.v) if (v[2] < S.W * 0.3 && v[0] > L - 0.42 && v[1] > top && t.p !== 9) { top = v[1]; xe = v[0]; }
   if (S.H > 1.6 && top > S.H * 0.8) { W.wing({ x: L - 0.12, y: top - 0.03, c: 0.32, w: S.W * 0.36, a: -4, t: 0.05, m: 'c' }); return W; }
+  if (kind === 'gt' && S.gt) { S.gt(W); return W; }
   if (kind === 'duck') W.wing({ x: L - 0.2, y: top + 0.045, c: 0.3, w: S.W * 0.4, a: 15, t: 0.05, m: 'p', dr: -0.03, sw: -0.08 }); else if (kind === 'lip') W.wing({ x: L - 0.13, y: top + 0.02, c: 0.16, w: S.W * 0.38, a: 14, t: 0.03, m: 'c', dr: -0.03, sw: -0.07 });
   else { const y = top + 0.3, x = L - 0.2, w = S.W * 0.44; W.wing({ x, y, c: 0.3, w, a: 9, t: 0.05, m: 'c' }); W.ext('S', [[x - 0.2, y - 0.09], [x + 0.2, y - 0.09], [x + 0.2, y + 0.07], [x - 0.2, y + 0.05]], w, w + 0.012, 'c'); W.ext('S', [[x - 0.08, y], [x + 0.03, y], [x - 0.02, top - 0.05], [x - 0.2, top - 0.05]], S.W * 0.2, S.W * 0.2 + 0.016, 'k'); } return W;
 }

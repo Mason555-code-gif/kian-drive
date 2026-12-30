@@ -542,3 +542,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 @media (orientation:landscape){.touch .lc{--lx:calc(-78px + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2)}}
 @media (orientation:landscape) and (max-width:800px){.touch .lc{--lh:24px}.touch #hud:has(.lc[data-s=ask]) .gauge{opacity:0}.touch .lc[data-s=ask]{--lx:0px}}
 @media (orientation:portrait){.touch .lc{--lx:-66px;--lh:28px;--lb:calc(302px + env(safe-area-inset-bottom,0px))}.touch .radio-on .lc{--lb:calc(368px + env(safe-area-inset-bottom,0px))}.touch .lcq{font-size:14.5px;gap:10px;padding:7px 7px 7px 13px}.touch .lcgo{padding:11px 14px 7px;font-size:16px;min-height:44px}}
+/* A second bar for what goes past 100, and the list of ways to sort the shop */
+.bar.over{margin-top:-4px;row-gap:5px}.bar.over .t{grid-column:2}.bar.over .t i{background:#55c79a}.bar.over small{grid-column:2/4;font-size:13px;font-weight:600;line-height:1.2;color:var(--dim)}
+.bar.jet .t{overflow:visible}.bar.jet .t i{background:linear-gradient(90deg,#1748ff,#1fb0ff 58%,#a45bff);box-shadow:0 0 12px 1px rgba(40,130,255,.75)}.bar.jet .num{color:#8fd0ff}
+.sortb{display:inline-flex;align-items:center;gap:9px}.sortb i{width:7px;height:7px;margin-top:-6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s,margin .16s}.sortb[aria-expanded=true]{background:rgba(255,255,255,.2)}.sortb[aria-expanded=true] i{transform:rotate(225deg);margin-top:0}
+.sorts{position:absolute;z-index:6;min-width:206px;padding:6px;border-radius:12px;background:#2a2e31;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 18px 40px -8px rgba(0,0,0,.7);animation:sortin .15s cubic-bezier(.2,.9,.3,1)}@keyframes sortin{from{opacity:0;transform:scale(.95)}}
+.sorts button{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:44px;padding:10px 12px 7px;border-radius:8px;font-weight:700;font-size:15px;text-align:left}.sorts button:hover,.sorts button:focus-visible{background:rgba(255,255,255,.1)}
+.sorts i{width:6px;height:12px;margin:-5px 4px 0 0;border:solid #55c79a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);visibility:hidden}.sorts [aria-checked=true] i{visibility:visible}
+.card .num:has(.by){display:flex;justify-content:space-between;gap:10px}.card .by{color:var(--ink);font-weight:700}
+@media (max-width:1080px){#cars .chips .sortb{position:sticky;right:0;order:9;background:#43484b;box-shadow:-14px 0 12px 0 #16181a,14px 0 0 0 #16181a}#cars .chips .sortb[aria-expanded=true]{background:#565c60}}

@@ -1,5 +1,5 @@
 // Manufacturer -> cars sold at that brand's dealership
-export const BRAND_CARS = { porsche: ['gt3rs', 'taycan'], nissan: ['r34', 'r35'], mclaren: ['w1', 'mc750s', 'p1', 'senna'], tesla: ['roadster'], maxus: ['mifa9'], ferrari: ['sf90', 'f40'], lamborghini: ['revuelto', 'sto'], bugatti: ['chiron'], koenigsegg: ['jesko'], toyota: ['supra'], mazda: ['rx7'], honda: ['typer'], subaru: ['sti'], bmw: ['m4'], mercedes: ['g63'], audi: ['rs6'], volkswagen: ['gti'], ford: ['gt500'], chevrolet: ['c8'], dodge: ['hellcat'] };
+export const BRAND_CARS = { porsche: ['gt3rs', 'taycan'], nissan: ['r34', 'r35'], mclaren: ['w1', 'mc750s', 'p1', 'senna'], tesla: ['roadster'], maxus: ['mifa9'], ferrari: ['sf90', 'f40'], lamborghini: ['revuelto', 'sto'], bugatti: ['chiron'], koenigsegg: ['jesko'], yangwang: ['u9x'], toyota: ['supra'], mazda: ['rx7'], honda: ['typer'], subaru: ['sti'], bmw: ['m4'], mercedes: ['g63'], audi: ['rs6'], volkswagen: ['gti'], ford: ['gt500'], chevrolet: ['c8'], dodge: ['hellcat'] };
 export const DEALER_CUT = 0.08; // price reduction for buying at the dealership itself
 export const dealerPrice = (id) => Math.round((STATS[id].price * (1 - DEALER_CUT)) / 100) * 100;
 // Published performance figures used by the simulation and the dealership. Prices follow real ones in US dollars: the list price for cars still on sale,
@@ -13,13 +13,15 @@ const D = {
   mc750s: [750, 800, 900, 8500, 7, 'RWD', 1389, 332, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 331000, 380],
   p1: [916, 980, 900, 8500, 7, 'RWD', 1450, 350, 2.8, 0.41, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '3.8L twin-turbo V8 hybrid', hy: 1 }, 1800000, 600],
   senna: [800, 800, 900, 8500, 7, 'RWD', 1309, 335, 2.8, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8' }, 1500000, 800],
-  roadster: [1360, 1300, 0, 20000, 1, 'AWD', 1700, 370, 1.8, 0.46, { type: 'ev', eng: 'Tri-motor electric, 1 MW' }, 5000000, 320],
+  roadster: [1360, 1700, 0, 20000, 1, 'AWD', 1700, 370, 1.8, 0.46, { type: 'ev', eng: 'Tri-motor electric, 1 MW' }, 5000000, 320],
   f40: [478, 577, 1000, 7750, 5, 'RWD', 1254, 324, 4.1, 0.42, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '2.9L twin-turbo V8' }, 3100000, 150],
   sf90: [1000, 900, 900, 8000, 8, 'AWD', 1670, 340, 2.5, 0.45, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '4.0L twin-turbo V8 hybrid', hy: 1 }, 524000, 390],
   revuelto: [1015, 1000, 950, 9500, 8, 'AWD', 1872, 350, 2.5, 0.44, { type: 'na', cyl: 12, bank: 'v', eng: '6.5L V12 hybrid', hy: 1 }, 608000, 350],
   sto: [640, 565, 900, 8500, 7, 'RWD', 1439, 310, 3.0, 0.41, { type: 'na', cyl: 10, bank: 'v', eng: '5.2L V10' }, 334000, 450],
   chiron: [1500, 1600, 800, 6900, 7, 'AWD', 1996, 420, 2.4, 0.43, { type: 'turbo', cyl: 16, bank: 'v', eng: '8.0L quad-turbo W16' }, 3300000, 300],
   jesko: [1600, 1500, 900, 8500, 9, 'RWD', 1420, 480, 2.5, 0.44, { type: 'turbo', cyl: 8, bank: 'flatplane', eng: '5.0L twin-turbo V8' }, 3400000, 800],
+  // BYD's own figures: 4 x 555 kW, 2,480 kg, and 503.17 km/h on 1 November 2026, recognised by the FIA. BYD gives a 0-100 time for the U9 only (2.36 s) and no downforce for the Xtreme: 650 kg is an estimate.
+  u9x: [3019, 1680, 0, 30000, 1, 'AWD', 2480, 503, 2.36, 0.48, { type: 'ev', eng: 'Four motors, 2.2 MW, 1,200 V' }, 2900000, 650],
   supra: [330, 451, 800, 7200, 6, 'RWD', 1570, 280, 4.9, 0.53, { type: 'turbo', cyl: 6, bank: 'inline', eng: '3.0L twin-turbo straight-six' }, 110000, 50],
   rx7: [280, 314, 900, 8500, 5, 'RWD', 1270, 252, 5.0, 0.5, { type: 'turbo', cyl: 6, bank: 'rotary', eng: '1.3L twin-turbo rotary' }, 95000, 50],
   r35: [600, 652, 850, 7100, 6, 'AWD', 1703, 315, 2.7, 0.54, { type: 'turbo', cyl: 6, bank: 'v', eng: '3.8L twin-turbo V6' }, 215000, 200],
@@ -50,6 +52,7 @@ export const ABOUT = {
   sto: 'From the racetrack to the road. Super Trofeo bodywork, a V10, and drive to the rear wheels only.',
   chiron: 'Sixteen cylinders, four turbos, 1,500 PS. Civil enough to take to the opera.',
   jesko: 'The megacar from Ängelholm. 1,600 PS on E85, and nine gears it can jump between in any order.',
+  u9x: 'The fastest production car in the world. Four motors that spin to 30,000 rpm, 3,019 PS, and only 30 to be built.',
   supra: 'Home of the 2JZ: three litres, two turbos, and a reputation it earned at the drag strip.',
   rx7: '1.3 litres, two rotors, two turbos. Keep it light, keep it low, keep it near the red line.',
   r35: 'Each engine is built by hand by a single takumi, and their name goes on the front of it.',
@@ -65,7 +68,7 @@ export const ABOUT = {
   hellcat: '717 horsepower, and a supercharger whine you hear a street before the car.',
 };
 // Launch grip tuned so the simulation reproduces the published 0-100 time.
-const LG = {gt3rs: 1.12, r34: 1.05, mifa9: 1.44, w1: 1.46, mc750s: 1.38, p1: 1.35, senna: 1.28, roadster: 1.55, f40: 1.07, sf90: 1.09, revuelto: 1.16, sto: 1.21, chiron: 1.24, jesko: 1.61, supra: 1.32, rx7: 1.21, r35: 1.55, typer: 1.29, sti: 0.87, m4: 1.39, g63: 1.02, rs6: 1.01, taycan: 1.35, gti: 1.17, gt500: 1.63, c8: 1.44, hellcat: 1.57};
+const LG = {gt3rs: 1.12, r34: 1.05, mifa9: 1.44, w1: 1.46, mc750s: 1.38, p1: 1.35, senna: 1.28, roadster: 2.28, f40: 1.07, sf90: 1.09, revuelto: 1.16, sto: 1.21, chiron: 1.24, jesko: 1.61, u9x: 1.53, supra: 1.32, rx7: 1.21, r35: 1.55, typer: 1.29, sti: 0.87, m4: 1.39, g63: 1.02, rs6: 1.01, taycan: 1.35, gti: 1.17, gt500: 1.63, c8: 1.44, hellcat: 1.57};
 export const STATS = {};
 for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, eng, price, df] = D[id]; STATS[id] = { ps, nm, idle, red, gears, drv, kg, top, t100, fw, ...eng, price, df, lg: LG[id] || 1 }; }
 
@@ -86,7 +89,7 @@ export const PARTS = {
 // Nitrous by stage: k extra power, push extra shove (g), t seconds in a full tank, fill seconds to refill, top extra top speed.
 export const NOS = [null, { k: 0.35, push: 0.1, t: 2.5, fill: 20, top: 0.04 }, { k: 0.65, push: 0.17, t: 3.8, fill: 17, top: 0.07 }, { k: 1, push: 0.25, t: 5.5, fill: 14, top: 0.1 }];
 // The Roadster has no nitrous. Its cold-gas thrusters are always fitted: cold marks the gas, fly is how many seconds a full tank keeps the car in the air.
-export const HPCG = { cold: 1, k: 0, push: 1.15, t: 9, fill: 12, top: 0.12, fly: 60 };
+export const HPCG = { cold: 1, k: 0, push: 1.15, t: 9, fill: 12, top: 0.12, fly: 60, pts: 30 };
 export const newMods = () => ({ nitro: 0, engine: 0, turbo: 0, exhaust: 0, ecu: 0, tyres: 0, brakes: 0, susp: 0, gearbox: 0, weight: 0, aero: 0, tune: { boost: 1, final: 0, bias: 0.5, ride: 0, stiff: 0, camber: 0.5 } });
 // Stats with upgrades applied.
 export function tuned(id, m) {
@@ -94,11 +97,16 @@ export function tuned(id, m) {
   s.ps *= pw; s.nm *= 1 + (pw - 1) * 0.9; s.kg *= 1 - f('weight'); s.grip = 1 + f('tyres'); s.brake = 1 + f('brakes'); s.stiff = (1 + f('susp')) * (1 + (t.stiff || 0) * 0.3); s.shift = 1 - f('gearbox'); s.df += f('aero'); s.final = 1 + (t.final || 0) * 0.18; s.bias = t.bias ?? 0.5; s.ride = (t.ride || 0) * 0.04 - (m.susp ? 0.012 * m.susp : 0); s.loud = m.exhaust || 0; s.nos = id === 'roadster' ? HPCG : NOS[m.nitro || 0] || null; s.base = STATS[id];
   s.topE = s.top * Math.cbrt(pw); return s;
 }
-// 0..100 bars and an overall performance index.
+// Measured on the game's own test pad (node tools/physcheck.mjs table): cornering in g, metres to stop from 100 km/h.
+const PAD = { gt3rs: [2.36, 32.5], r34: [1.87, 37.9], mifa9: [1.34, 57.4], w1: [2.37, 31.9], mc750s: [2.14, 34.7], p1: [2.22, 33.9], senna: [2.39, 32.4], roadster: [1.96, 36.2], f40: [1.99, 36.7], sf90: [2.01, 35.5], revuelto: [1.95, 36.5], sto: [2.14, 34.5], chiron: [1.89, 38.1], jesko: [2.31, 32.1], u9x: [1.96, 37], supra: [1.85, 39.3], rx7: [1.86, 38.8], r35: [1.9, 37], typer: [1.76, 40.6], sti: [1.73, 40.8], m4: [1.85, 39.7], g63: [1.53, 50.9], rs6: [1.7, 42.3], taycan: [1.67, 43.2], gti: [1.73, 41.5], gt500: [1.88, 39.2], c8: [1.97, 37.2], hellcat: [1.75, 42] };
+const all = Object.keys(D), BEST = { top: Math.max(...all.map((i) => STATS[i].top)), t100: Math.min(...all.map((i) => STATS[i].t100)), lat: Math.max(...all.map((i) => PAD[i][0])), stop: Math.min(...all.map((i) => PAD[i][1])) };
+// Bars and an overall performance index. The best car as it leaves the factory sets 100 in each bar and every other car gets its exact share of that:
+// half the top speed is half the points. Upgrades can go past 100. boost: points the Roadster's thrusters add to its acceleration.
 export function rating(id, m) {
-  const s = tuned(id, m), b = STATS[id], pwr = s.ps / s.kg, bp = b.ps / b.kg, t = b.t100 * Math.pow(bp / pwr, 0.62) * Math.pow(1 / (s.grip || 1), 0.35), top = (s.topE || s.top) / (1 + ((s.final || 1) - 1) * 0.6), cl = (v, a, c) => Math.max(4, Math.min(100, ((v - a) / (c - a)) * 100));
+  const s = tuned(id, m), b = STATS[id], P = PAD[id], pwr = s.ps / s.kg, bp = b.ps / b.kg, t = b.t100 * Math.pow(bp / pwr, 0.62) * Math.pow(1 / (s.grip || 1), 0.35), top = (s.topE || s.top) / (1 + ((s.final || 1) - 1) * 0.6);
   const base = 1.0 + (b.df > 0 ? Math.min(0.16, b.df / 5000) : -0.04) - Math.max(0, b.kg - 1500) / (b.drv === 'FWD' ? 5000 : 8000) + (b.price > 200000 ? 0.09 : b.price > 70000 ? 0.05 : 0), g = base * (s.grip || 1) * (1 + (s.df - b.df) / 5000) * (1 + (b.kg - s.kg) / 9000), br = g * (0.86 + 0.14 * (s.brake || 1));
-  const r = { speed: cl(top, 150, 480), accel: cl(12 - t, 1.5, 10.6), grip: cl(g, 0.7, 1.5), brake: cl(br, 0.7, 1.6), t100: t, top, hp: s.ps, nm: s.nm, kg: s.kg, g }; r.pi = Math.round(100 + r.speed * 2.4 + r.accel * 3.4 + r.grip * 2.2 + r.brake * 1); r.cls = r.pi >= 900 ? 'X' : r.pi >= 780 ? 'S2' : r.pi >= 680 ? 'S1' : r.pi >= 580 ? 'A' : r.pi >= 480 ? 'B' : r.pi >= 380 ? 'C' : 'D'; return r;
+  const r = { speed: (100 * top) / BEST.top, accel: (100 * BEST.t100) / t, grip: (100 * P[0] * g) / (BEST.lat * base), brake: (100 * BEST.stop * br) / (P[1] * base), boost: id === 'roadster' ? HPCG.pts : 0, t100: t, top, hp: s.ps, nm: s.nm, kg: s.kg, g };
+  r.pi = Math.round(r.speed * 3 + r.accel * 3 + r.grip * 2 + r.brake * 2); r.cls = r.pi >= 950 ? 'X' : r.pi >= 850 ? 'S2' : r.pi >= 725 ? 'S1' : r.pi >= 620 ? 'A' : r.pi >= 555 ? 'B' : r.pi >= 450 ? 'C' : 'D'; return r;
 }
 export const gripOf = (id, m) => rating(id, m).g;
 // Rim styles offered in the mod shop.

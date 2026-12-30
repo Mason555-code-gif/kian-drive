@@ -14,7 +14,7 @@ export const CITY = { U: 3500, V: 2800 };
 export const HUBS = [[0, 0, 820, 1], [2150, -1250, 480, 0.62], [-2150, 1080, 460, 0.58], [1450, 1650, 340, 0.42], [-1700, -1450, 330, 0.4]];
 export const coreAt = (u, v) => { let m = 0; for (const [a, b, r, k] of HUBS) m = Math.max(m, k * (1 - Math.hypot(u - a, v - b) / r)); return m; };
 // Dealerships: brand -> preferred spot in the street grid
-export const DEALERS = { porsche: [420, -330], toyota: [-430, -330], nissan: [-430, 440], maxus: [430, 440], tesla: [900, 60], bmw: [-900, 60], mercedes: [60, -900], ferrari: [60, 900], lamborghini: [900, 880], mclaren: [-900, 880], audi: [900, -880], volkswagen: [-900, -880], honda: [1550, -420], mazda: [-1500, -420], subaru: [-1550, 900], ford: [1550, 520], chevrolet: [1850, -1050], dodge: [-1950, -1150], bugatti: [2250, -1500], koenigsegg: [-2250, 1350] };
+export const DEALERS = { porsche: [420, -330], toyota: [-430, -330], nissan: [-430, 440], maxus: [430, 440], tesla: [900, 60], bmw: [-900, 60], mercedes: [60, -900], ferrari: [60, 900], lamborghini: [900, 880], mclaren: [-900, 880], audi: [900, -880], volkswagen: [-900, -880], honda: [1550, -420], mazda: [-1500, -420], subaru: [-1550, 900], ford: [1550, 520], chevrolet: [1850, -1050], dodge: [-1950, -1150], bugatti: [2250, -1500], koenigsegg: [-2250, 1350], yangwang: [0, 1700] };
 
 // class: half width, lanes per direction, lane width, median half width, shader type, speed limit (m/s)
 export const RC_HWY = 3, RC_RURAL = 4, RC_TRACK = 5, RC_RUNWAY = 6, RC_LINK = 7, RC_STREET = 1, RC_AVENUE = 2, RC_LANE = 8, RC_ROUND = 9, RC_COBBLE = 10, RC_DRIVE = 11;

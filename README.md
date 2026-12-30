@@ -21,10 +21,10 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 - **Four picture modes**: Low (for phones), Medium, High and Premium. The game asks once on each device and you can change it later in Settings.
 - **The city of Kian**, in the centre of a map 10.24 km on each side, made of districts with different street patterns, landmarks and large parks, then a smaller ring of countryside with four towns, a mountain pass, a race circuit and an airfield. Working traffic lights, traffic, parked cars and pedestrians.
 - **Longreach Bridge and Velocity Island**: a 6.7 km sea crossing, about a minute at 200 km/h on the speedometer, to an island ringed by a wide 11.9 km banked speed loop with no traffic. Stop in one of the painted boxes behind the start line to be asked whether to start a time trial of one lap.
-- **Places to go inside**: 20 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
+- **Places to go inside**: 21 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
-- **27 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip.
-- **Cars window** (`G`): Shop, Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
+- **28 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip. The fastest is the Yangwang U9 Xtreme and the quickest off the line is the Tesla Roadster; the 0 to 100 bars are worked out from every car's own numbers against those two.
+- **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
 - **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
 - Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
