@@ -50,7 +50,12 @@ export function installChunks() {
   #if NUM_DIR_LIGHTS > 0
     getDirectionalLightInfo( directionalLights[0], directLight );
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      // surfaces turned away from the sun get no sunlight anyway: no need to look up its shadow (leaves, grass and snow let light through, so they always do)
+      #ifdef THIN
       if ( receiveShadow ) directLight.color *= sunShadow();
+      #else
+      if ( receiveShadow && dot( geometryNormal, directLight.direction ) > -.03 ) directLight.color *= sunShadow();
+      #endif
     #endif
     directLight.color *= cloudShadow( wPos.xz + uSunDir.xz * ((900.-wPos.y)/max(uSunDir.y,.12)) );
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -78,7 +83,9 @@ export function installChunks() {
     float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 5.588238*mod(uFrame,64.), vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, z = c.z+bias, t = sign(bias)/1399., s = 0.;
     float a = 1.-texture( m, vec3( c.xy + vogelDiskSample( 0, 3, phi )*.35/W, z+t*1.5 ) ), b = 1.-texture( m, vec3( c.xy + vogelDiskSample( 1, 3, phi )*.6/W, z+t*8. ) ), d = 1.-texture( m, vec3( c.xy + vogelDiskSample( 2, 3, phi )*1.1/W, z+t*32. ) );
     float r = clamp( base + max( a*.06, max( b*.32, d*1.15 ) ), base, 1.35 )/W;
-    for ( int i=0; i<10; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 10, phi ) * r, z ) );
+    for ( int i=6; i<10; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 10, phi ) * r, z ) );
+    if ( s > 3.999 && a+b+d < .001 ) return 1.; // open sunlight: nothing near the ray and all of the outer ring lit
+    for ( int i=0; i<6; i++ ) s += texture( m, vec3( c.xy + vogelDiskSample( i, 10, phi ) * r, z ) );
     return s*.1;
   }
   float sunShadow(){
@@ -103,7 +110,7 @@ let pid = 0;
 // Build a PBR material from GLSL snippets. fm sets diffuseColor / R / Mt / E, fn may bend `normal`.
 export function std(opts, p = {}) {
   const phys = p.phys, { gid, ...o } = opts, m = phys ? new THREE.MeshPhysicalMaterial(o) : new THREE.MeshStandardMaterial(o), key = p.key || 'p' + pid++;
-  if (gid || p.defines) m.defines = { ...m.defines, ...(gid ? { GID: gid.toFixed(6) } : {}), ...(p.defines || {}) };
+  if (gid || p.defines || p.thin) m.defines = { ...m.defines, ...(p.thin ? { THIN: 1 } : {}), ...(gid ? { GID: gid.toFixed(6) } : {}), ...(p.defines || {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, G, p.uniforms || {}); m.userData.shader = s;
     let v = s.vertexShader, f = s.fragmentShader;

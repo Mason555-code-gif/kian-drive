@@ -79,7 +79,7 @@ for (const id in D) { const [ps, nm, idle, red, gears, drv, kg, top, t100, fw, e
 
 // Upgrade catalogue. fx multiplies or adds onto the stats.
 export const PARTS = {
-  nitro: { name: 'Nitrous', ev: 'Battery boost', levels: ['None', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 4500, 12000, 29000], fx: [0, 0.35, 0.65, 1], unit: 'power' },
+  nitro: { name: 'Nitrous', levels: ['None', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 4500, 12000, 29000], fx: [0, 0.35, 0.65, 1], unit: 'power' },
   engine: { name: 'Engine', ev: 'Motor', levels: ['Stock', 'Street', 'Sport', 'Race'], price: [0, 6500, 16000, 38000], fx: [0, 0.08, 0.17, 0.3], unit: 'power' },
   turbo: { name: 'Turbo', ev: 'Inverter', levels: ['Stock', 'Stage 1', 'Stage 2', 'Stage 3'], price: [0, 8000, 21000, 46000], fx: [0, 0.1, 0.22, 0.38], unit: 'power' },
   exhaust: { name: 'Exhaust', ev: null, levels: ['Stock', 'Sport', 'Straight pipe'], price: [0, 2800, 7200], fx: [0, 0.03, 0.06], unit: 'power' },

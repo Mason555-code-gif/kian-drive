@@ -7,6 +7,7 @@ import { STATS } from '../cars/data.js';
 import { signal } from '../world/grid.js';
 import { PROP } from '../world/plan.js';
 import { rng, clamp, lerp, sat, wrapPi, damp } from '../math.js';
+import { cull } from '../gfx/passes.js';
 
 const MIX = [['t_sedan', 5], ['t_suv', 5], ['gti', 3], ['t_van', 2], ['rs6', 1.4], ['m4', 1.4], ['mifa9', 1], ['taycan', 1.2], ['t_truck', 1], ['t_bus', 0.7]];
 const ALL = [...CARS, ...TRAFFIC]; export const MASS = { t_sedan: 1500, t_suv: 1900, t_van: 2300, t_truck: 7500, t_bus: 12000 };
@@ -17,14 +18,14 @@ const axis = (e, n) => (e.ax ? e.ax[e.a === n ? 0 : 1] : e.axis);
 
 class Fleet {
   constructor(scene) { this.root = new THREE.Group(); scene.add(this.root); this.mat = trafficMaterial(); this.models = {}; this.s = new THREE.Sphere(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); }
-  async load(factory, ids) { await Promise.all(ids.map((id) => factory.ask({ t: 'low', car: id }).then((o) => { const S = ALL.find((s) => s.id === id), M = (this.models[id] = { S, lod: [] }); [o.near, o.far].forEach((g, l) => { const cap = l ? CAP * 2 : CAP, q = geom(g), m = new THREE.InstancedMesh(q, this.mat, cap); m.cap = cap; const at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(n, a); return a; }; m.ip = at('iPaint', 4); m.il = at('iL', 4); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.n = 0; this.root.add(m); M.lod.push(m); }); }))); }
+  async load(factory, ids) { await Promise.all(ids.map((id) => factory.ask({ t: 'low', car: id }).then((o) => { const S = ALL.find((s) => s.id === id), M = (this.models[id] = { S, lod: [] }); [o.near, o.far].forEach((g, l) => { const cap = l ? CAP * 2 : CAP, q = geom(g), m = new THREE.InstancedMesh(q, this.mat, cap); m.cap = cap; const at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(n, a); return a; }; m.ip = at('iPaint', 4); m.il = at('iL', 4); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; m.n = 0; this.root.add(m); m.li = cull(m, { r: S.L * 0.6, up: S.H / 2 }); M.lod.push(m); }); }))); }
   begin(cam) { this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm, THREE.WebGLCoordinateSystem, cam.reversedDepth); this.cx = cam.position.x; this.cy = cam.position.y; this.cz = cam.position.z; for (const k in this.models) for (const m of this.models[k].lod) m.n = 0; }
   // Basis from yaw plus a pitch/roll given as slopes along forward and left.
   add(id, x, y, z, yaw, sf, sl, col, roll, l0, l1, l2, l3) {
     const M = this.models[id]; if (!M) return; const dx = x - this.cx, dy = y - this.cy, dz = z - this.cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz); this.s.center.set(x, y + 1, z); this.s.radius = M.S.L * 0.6 + 3 + Math.min(9, d * 0.1); if (d > 14 && !this.fr.intersectsSphere(this.s)) return; const m = M.lod[d > FAR * this.k ? 1 : 0]; if (m.n >= m.cap) return; const i = m.n++, A = m.instanceMatrix.array, o = i * 16; const s = Math.sin(yaw), c = Math.cos(yaw); let fx = s, fy = sf, fz = c, lx = c, ly = sl, lz = -s; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl; const k = lx * fx + ly * fy + lz * fz; lx -= fx * k; ly -= fy * k; lz -= fz * k; const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll; const q = M.S.realL ? M.S.realL / M.S.L : 1;
     A[o] = lx; A[o + 1] = ly; A[o + 2] = lz; A[o + 3] = 0; A[o + 4] = fy * lz - fz * ly; A[o + 5] = fz * lx - fx * lz; A[o + 6] = fx * ly - fy * lx; A[o + 7] = 0; A[o + 8] = fx * q; A[o + 9] = fy * q; A[o + 10] = fz * q; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; const p = m.ip.array, L = m.il.array, e = i * 4; p[e] = col[0]; p[e + 1] = col[1]; p[e + 2] = col[2]; p[e + 3] = roll; L[e] = l0; L[e + 1] = l1; L[e + 2] = l2; L[e + 3] = l3;
   }
-  end() { for (const k in this.models) for (const m of this.models[k].lod) { m.count = m.n; m.visible = m.n > 0; if (!m.n) continue; for (const [a, s] of [[m.instanceMatrix, 16], [m.ip, 4], [m.il, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * s); a.needsUpdate = true; } } }
+  end() { for (const k in this.models) for (const m of this.models[k].lod) { m.count = m.n; m.visible = m.n > 0; if (!m.n) continue; for (const [a, s] of [[m.instanceMatrix, 16], [m.ip, 4], [m.il, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * s); a.needsUpdate = true; } m.li.v++; } }
 }
 
 export class Traffic {

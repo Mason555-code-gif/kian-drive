@@ -1,6 +1,6 @@
 // Owns the generated world on the main thread: streaming, LOD, lamps, and ground/collision queries.
 import * as THREE from 'three';
-import { G, geom, Pass, rt, breath } from '../gfx/core.js';
+import { G, Pass, rt, breath } from '../gfx/core.js';
 import { Grid, CURB } from './grid.js';
 import { HALF, CELL, N, WORLD, PROP, KIND, LAKE, CLS, AIRFIELD, CIRCUIT } from './plan.js';
 import { Terrain } from './terrain.js';
@@ -14,6 +14,8 @@ import { shopSigns } from './signs.js';
 import { SatPainter, TILE } from './sat.js';
 import { siteChunks, lakeShape } from './sitemesh.js';
 import { ISLE, DEEP } from './isle.js';
+import { Arena } from '../gfx/arena.js';
+import { TOUCH } from '../gfx/pipeline.js';
 import { clamp, lerp } from '../math.js';
 
 const BS = 11, HC = 24;
@@ -39,7 +41,7 @@ export class World {
     this.terrain = new Terrain(P.mm, mat, this.isle); this.root.add(this.terrain.mesh);
   }
   // Step aside while a racing map is shown: free streamed meshes and texture copies, both come back on their own
-  rest(on) { this.root.visible = !on; if (on) { for (const it of this.items) { it.m.forEach((m) => { if (m) { this.root.remove(m); m.geometry.dispose(); } }); it.m = []; it.st = it.st.map((s) => (s === 1 ? 1 : 0)); } for (const k of ['tHeight', 'tBio', 'tLand']) if (G[k].value) G[k].value.dispose(); } else this.tick = 5; }
+  rest(on) { this.root.visible = !on; if (on) { for (const it of this.items) { it.m = []; it.st = it.st.map((s) => (s === 1 ? 1 : 0)); } for (const k in this.ar) this.ar[k].clear(); for (const k of ['tHeight', 'tBio', 'tLand']) if (G[k].value) G[k].value.dispose(); } else this.tick = 5; }
   async load(tex, progress) {
     const P = await this.begin({ t: 'plan' }, progress); this.tex = tex; this.adopt(P); this.gmat = groundMaterial(); this.bmat = buildingMaterial(shopSigns(this.r)); this.pmat = propMaterial();
     await breath();
@@ -62,7 +64,8 @@ export class World {
 
   // ---------------------------------------------------------------- streaming
   makeItems() {
-    const add = (x, y, z, r, far, msgs, mat, sh) => this.items.push({ x, y, z, r, far, msgs, mat, sh, m: [], st: [] });
+    const small = TOUCH ? { nv: 49152, ni: 98304 } : {}; this.ar = { /* near things first, land last: hidden pixels are then never worked out */ road: new Arena(this.root, this.gmat, { order: 0.1, ...small }), deck: new Arena(this.root, this.gmat, { cast: true, nv: 32768, ni: 65536 }), hi: new Arena(this.root, this.bmat, { cast: true, ...small }), lo: new Arena(this.root, this.bmat, { cast: true, ...small }) };
+    const add = (x, y, z, r, far, msgs, mat, sh) => this.items.push({ x, y, z, r, far, msgs, ar: mat === this.bmat ? [this.ar.hi, this.ar.lo] : [sh ? this.ar.deck : this.ar.road], m: [], st: [] });
     this.lines.forEach((L, l) => { const n = L.p.length / 4, C = 48; for (let a = 0; a < (L.closed ? n : n - 1); a += C) { const b = Math.min(a + C, L.closed ? n : n - 1), i = Math.min(n - 1, (a + b) >> 1) * 4; add(L.p[i], L.p[i + 1], L.p[i + 2], ((b - a) * 8) / 2 + 40, L.bridgeName ? 7000 : 4200, [{ t: 'line', l, a, b }], this.gmat, !!L.bridgeName || L.br.slice(a, b + 1).some((q) => q)); } });
     const lists = new Map(), o = this.o; for (let i = 0; i < this.B.length / BS; i++) { const g = this.B[i * BS + 10], x = this.B[i * BS], z = this.B[i * BS + 2]; let k; if (g < 0) k = `c:${Math.floor(x / 700)}:${Math.floor(z / 700)}`; else { const G2 = this.grids[g], C = G2.majors ? 3 : 8; G2.toUV(x, z, o); k = `${g}:${Math.floor(Math.max(0, G2.find(G2.U, o[0])) / C)}:${Math.floor(Math.max(0, G2.find(G2.V, o[1])) / C)}`; } let e = lists.get(k); if (!e) lists.set(k, (e = [])); e.push(i); }
     for (const [k, list] of lists) { let x = 0, z = 0, y = 0, h = 0; for (const i of list) { x += this.B[i * BS]; y += this.B[i * BS + 1]; z += this.B[i * BS + 2]; h = Math.max(h, this.B[i * BS + 6]); } x /= list.length; y /= list.length; z /= list.length; let r = 0; for (const i of list) r = Math.max(r, Math.hypot(this.B[i * BS] - x, this.B[i * BS + 2] - z) + 30); add(x, y + h / 2, z, Math.hypot(r, h / 2), this.race || k[0] === '0' ? clamp(1500 + h * 62, 2000, 11000) : 4200, [{ t: 'bld', list, lod: 0 }, { t: 'bld', list, lod: 1 }], this.bmat, true); }
@@ -71,16 +74,17 @@ export class World {
   stream(px, pz, limit = 3, reach = 1) {
     let best = [], fly = 0; for (const it of this.items) {
       const d = Math.max(0, Math.hypot(it.x - px, it.z - pz) - it.r); it.d = d; const far = it.far * this.view * reach; const two = it.msgs.length > 1, want = two ? (d < 620 * this.detail ? 0 : 1) : 0;
-      if (d < far) { if (!it.st[want]) best.push([d + (want ? 0 : two ? 200 : 0), it, want]); if (two && !it.st[1] && want === 0 && !it.m[0]) best.push([d + 100, it, 1]); }
+      if (d < far) { if (!it.st[want]) best.push([d + (want ? 0 : two ? 200 : 0), it, want]); if (two && !it.st[1] && want === 0) best.push([d + (it.m[0] ? 1200 : 100), it, 1]); }
       for (const s of it.st) if (s === 1) fly++;
-      const show = d < far * 1.03; if (two) { const hi = d < 660 * this.detail && it.m[0]; if (it.m[0]) it.m[0].visible = show && !!hi; if (it.m[1]) it.m[1].visible = show && !hi; if (it.m[0] && d > 1900 * this.detail) { this.root.remove(it.m[0]); it.m[0].geometry.dispose(); it.m[0] = null; it.st[0] = 0; } } else if (it.m[0]) it.m[0].visible = show;
+      const show = d < far * 1.03; if (two) { const hi = d < 660 * this.detail && it.m[0]; const near = hi && (d < 90 || !it.m[1]); if (it.m[0]) { it.m[0].visible = show && !!hi; it.m[0].coarse = show && !!near; } if (it.m[1]) { it.m[1].visible = show && !hi; it.m[1].coarse = show && !near; } if (it.m[0] && d > 1900 * this.detail) this.shed(it, 0); } else if (it.m[0]) it.m[0].visible = it.m[0].coarse = show; if (d > far * 1.4 + 900) for (let w = 0; w < 2; w++) if (it.m[w]) this.shed(it, w);
     }
-    best.sort((a, b) => a[0] - b[0]); for (const [, it, w] of best) { if (fly >= limit) break; fly++; it.st[w] = 1; this.ask(it.msgs[w]).then((g) => { if (g.ni) { const m = new THREE.Mesh(geom(g), it.mat); m.matrixAutoUpdate = false; m.castShadow = it.sh; m.receiveShadow = true; m.visible = false; this.root.add(m); it.m[w] = m; } it.st[w] = 2; }); }
+    best.sort((a, b) => a[0] - b[0]); for (const [, it, w] of best) { if (fly >= limit) break; fly++; it.st[w] = 1; this.ask(it.msgs[w]).then((g) => { if (g.ni) it.m[w] = it.ar[w].add(g); it.st[w] = 2; }); }
     return best.length;
   }
+  shed(it, w) { it.ar[w].drop(it.m[w]); it.m[w] = null; it.st[w] = 0; }
   update(cam, dt, t) {
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm, THREE.WebGLCoordinateSystem, cam.reversedDepth); this.terrain.view = 0.7 + 0.35 * this.view; this.terrain.update(cam); this.tick = (this.tick || 0) + 1; if (this.tick % 6 === 0) this.stream(cam.position.x, cam.position.z); if (this.tick % 10 === 3) this.venues.update(cam.position.x, cam.position.z);
-    for (const k in this.pools) this.pools[k].update(cam.position, this.fr, 0.6 + 0.4 * this.view); this.veg.view = this.view * (this.treeK || 1); this.veg.update(cam, 1); this.ocean.position.set(cam.position.x, 0, cam.position.z); this.ocean.updateMatrixWorld(); for (const f of this.anims) f(t);
+    for (const k in this.pools) this.pools[k].update(cam.position, this.fr, 0.6 + 0.4 * this.view); this.veg.view = this.view * (this.treeK || 1); this.veg.update(cam, 1); this.grass.update(cam); this.ocean.position.set(cam.position.x, 0, cam.position.z); this.ocean.updateMatrixWorld(); for (const f of this.anims) f(t);
   }
 
   // ---------------------------------------------------------------- lamp light field

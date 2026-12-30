@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, Pass, rt, breath } from './core.js';
 import { LUTFN, CLOUDFN } from './sky.js';
 import { Mirror } from './mirror.js';
+import { hookShadows, viewLists, sortRight } from './passes.js';
 
 // The four levels a player can pick. cap: most pixels on the canvas; dpr: how much of a dense screen is used; ss: drawn larger than the screen and scaled down.
 // sm: shadow map; tex: surface textures; probe: reflections on the car; ao, ssr: samples for contact shadows and ray-marched reflections.
@@ -174,7 +175,7 @@ export class Pipeline {
       C=clamp(C/w,min(min(f,g),min(j,k)),max(max(f,g),max(j,k))); o=vec4(C+(texture(tNoise,gl_FragCoord.xy/512.+fract(uTime*7.13)).a-.5)*uGrain,1.); }`, { tA: { value: null }, tNoise: G.tNoise, uTime: G.uTime, uGrain: { value: 0.014 } });
     this.pLum = new Pass(`uniform sampler2D tA,tB; uniform float uK; void main(){ float s=0.,w=0.; for(int y=0;y<9;y++)for(int x=0;x<9;x++){ vec2 q=(vec2(x,y)+.5)/9.; float k=1.-.75*length(q-vec2(.5,.45)); float l=dot(texture(tA,q).rgb,vec3(.2126,.7152,.0722)); s+=log(clamp(l,1e-4,30.))*k; w+=k; } o=vec4(mix(texture(tB,vec2(.5)).r,s/w,uK)); }`, { tA: { value: null }, tB: { value: null }, uK: { value: 1 } }); this.lum = [rt(1, 1), rt(1, 1)];
     // Sun cascades
-    this.suns = []; this.sunTarget = new THREE.Vector3();
+    this.suns = []; this.sunTarget = new THREE.Vector3(); hookShadows(renderer, () => this.suns); sortRight(renderer);
   }
   setPreset(q, scene) {
     this.q = q; for (const l of this.suns) { scene.remove(l, l.target); if (l.shadow.map) l.shadow.map.dispose(); l.dispose(); } this.suns = []; this.scene = scene;
@@ -198,14 +199,14 @@ export class Pipeline {
   shadows(cam) {
     const sd = this.sky.sunDir, f = this._f || (this._f = new THREE.Vector3()), t = new THREE.Vector3(), m = this._m || (this._m = new THREE.Matrix4()), im = new THREE.Matrix4(); cam.getWorldDirection(f);
     this.suns.forEach((l, i) => {
-      if (i === 0) { l.color.copy(this.sky.sunCol); l.intensity = 1; } const s = l.shadow; if (i === 2 && this.frame % 4 !== 1 && !this.first) return; if (i === 1 && this.frame % 2 && !this.first) return; s.needsUpdate = true;
+      if (i === 0) { l.color.copy(this.sky.sunCol); l.intensity = 1; } const s = l.shadow; if (i === 2 && this.frame % 4 !== 2 && !this.first) return; if (i === 1 && this.frame % 2 && !this.first) return; s.needsUpdate = true;
       const c = i === 0 && this.focus ? t.copy(this.focus).addScaledVector(f, 4) : t.copy(cam.position).addScaledVector(f, s.R * 0.78); m.lookAt(sd, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP); im.copy(m).invert(); c.applyMatrix4(im); const tx = (s.R * 2) / s.mapSize.x; c.x = Math.round(c.x / tx) * tx; c.y = Math.round(c.y / tx) * tx; c.applyMatrix4(m);
       l.target.position.copy(c); l.position.copy(c).addScaledVector(sd, 700); l.target.updateMatrixWorld(); l.updateMatrixWorld();
     });
   }
   hazeMaps() { const u = this.pVol.u; this.suns.forEach((l, i) => { u['tS' + i].value = l.shadow.map ? l.shadow.map.depthTexture : null; u['uM' + i].value.copy(l.shadow.matrix); }); }
   // The fullscreen passes in use at this quality level, and where each one draws to
-  passes() { const q = this.q, t = this.res; return [[q.ao, this.pAO, t], [q.ao, this.pBlur, t], [q.ssr, this.pSSR, t], [q.vol, this.pVol, t], [q.vol, this.pMist, t], [1, this.pRes, t], [q.taa, this.pTAA, t], [1, this.pLum, t], [1, this.pDown0, t], [1, this.pDown, t], [1, this.pUp, t], [q.rays, this.pRays, t], [q.mir, this.pMir, t], [1, this.pFinal, this.ldr], [this.ldr, this.pUpscale, null]].filter((a) => a[0] && a[1]).map((a) => a.slice(1)); }
+  passes() { const q = this.q, t = this.res; return [[q.ao, this.pAO, t], [q.ao, this.pBlur, t], [q.ssr, this.pSSR, t], [q.vol, this.pVol, t], [q.vol, this.pMist, t], [1, this.pRes, t], [q.taa, this.pTAA, t], [1, this.pLum, t], [1, this.pDown0, t], [1, this.pDown, t], [1, this.pUp, t], [q.rays, this.pRays, t], [q.mir, this.pMir, t], [q.mir, this.mirror.pSeen, this.mirror.dot], [1, this.pFinal, this.ldr], [this.ldr, this.pUpscale, null]].filter((a) => a[0] && a[1]).map((a) => a.slice(1)); }
   // Compile everything the next picture needs in the background, so that the page stays alive meanwhile. A shader is made
   // for the target it draws to, so that target has to be set while compiling.
   async ahead(scene, cam) {
@@ -214,7 +215,7 @@ export class Pipeline {
   }
   // Draw the first picture in small helpings: one material at a time in a layer of its own, with a pause after each
   async helpings(scene, cam, step) {
-    const r = this.r, L = 9, by = new Map(), sets = [], suns = []; scene.traverseVisible((o) => { if (o.isLight) suns.push(o); else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) { const m = Array.isArray(o.material) ? o.material[0] : o.material; let a = by.get(m); if (!a || a.length > 60) { by.set(m, (a = [])); sets.push(a); } a.push(o); } });
+    const r = this.r, L = 9, by = new Map(), sets = [], suns = []; scene.updateMatrixWorld(); cam.updateMatrixWorld(); viewLists(cam); scene.traverseVisible((o) => { if (o.isLight) suns.push(o); else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) { const m = Array.isArray(o.material) ? o.material[0] : o.material; let a = by.get(m); if (!a || a.length > 60) { by.set(m, (a = [])); sets.push(a); } a.push(o); } });
     const was = cam.layers.mask; for (const l of suns) l.layers.enable(L); cam.updateMatrixWorld();
     for (let i = 0; i < sets.length; i++) { cam.layers.set(L); for (const o of sets[i]) o.layers.enable(L); this.shadows(cam); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.sc); r.render(scene, cam); r.setRenderTarget(null); for (const o of sets[i]) o.layers.disable(L); cam.layers.mask = was; step(((i + 1) / sets.length) * 0.8); await breath(); }
     for (const l of suns) l.layers.disable(L); if (this.q.vol) this.hazeMaps(); const P = this.passes(); for (let i = 0; i < P.length; i++) { P[i][0].render(r, P[i][1]); r.setRenderTarget(null); step(0.8 + (i / P.length) * 0.2); await breath(); }
@@ -222,10 +223,10 @@ export class Pipeline {
   render(scene, cam, dt) {
     const r = this.r, q = this.q, U = this.U; this.frame++; G.uFrame.value = this.frame; G.uCam.value.copy(cam.position);
     this.shadows(cam); r.shadowMap.needsUpdate = true;
-    cam.updateMatrixWorld(); if (q.mir) { const m = this.mirror, w0 = m.pick(this.waters, cam), wet = this.wetY !== null && this.wetY !== undefined && cam.position.y > this.wetY + 0.1 && !(w0 && m.near < 40), w = wet ? { userData: { level: this.wetY } } : w0; if (w) { m.size(Math.round((this.w * q.mir) / 2) * 2, Math.round((this.h * q.mir) / 2) * 2); this.pMir.u.uFog.value = (1 / 11500) * this.fogK; this.pMir.u.uTSun.value.copy(this.sky.trueSun); m.render(scene, cam, w.userData.level, [...this.waters, ...this.unseen], this.resolveMirror); } else G.uMirY.value.y = 0; }
+    cam.updateMatrixWorld(); viewLists(cam); if (q.mir) { const m = this.mirror, w0 = m.pick(this.waters, cam), wet = this.wetY !== null && this.wetY !== undefined && cam.position.y > this.wetY + 0.1 && !(w0 && m.near < 40), w = wet ? { userData: { level: this.wetY } } : w0; m.k = Math.max(0, Math.min(1, m.k + (w ? 0.08 : -0.08))); if (w) m.last = w; else if (m.k <= 0) m.last = null; const o = w || m.last; if (o && (this.frame % 2 || !m.w || this.first || m.k < 0.1)) { /* every other frame: in between, the last one is looked up through the camera it was drawn with */ m.size(Math.round((this.w * q.mir) / 2) * 2, Math.round((this.h * q.mir) / 2) * 2); this.pMir.u.uFog.value = (1 / 11500) * this.fogK; this.pMir.u.uTSun.value.copy(this.sky.trueSun); m.render(scene, cam, o.userData.level, [...this.waters, ...this.unseen], this.resolveMirror); } G.uMirY.value.y = o ? m.k : 0; }
     const P = cam.projectionMatrix, j = q.taa ? [HAL((this.frame % 8) + 1, 2) - 0.5, HAL((this.frame % 8) + 1, 3) - 0.5] : [0, 0], VP = new THREE.Matrix4().multiplyMatrices(P, cam.matrixWorldInverse); this.prevVP.copy(this.first ? VP : this.vp); this.vp.copy(VP);
     const e8 = P.elements[8], e9 = P.elements[9]; P.elements[8] += (j[0] * 2) / this.w; P.elements[9] += (j[1] * 2) / this.h; cam.projectionMatrixInverse.copy(P).invert();
-    r.setRenderTarget(this.sc); this.mirror.live = !!q.mir; r.render(scene, cam); this.mirror.live = false;
+    r.setRenderTarget(this.sc); this.mirror.live = !!q.mir; r.render(scene, cam); this.mirror.live = false; if (q.mir) this.mirror.measure(this.sc.textures[1]);
     U.uP.value.copy(P); U.uIP.value.copy(cam.projectionMatrixInverse); U.uIV.value.copy(cam.matrixWorld); this.pTAA.u.uIVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); P.elements[8] = e8; P.elements[9] = e9; cam.projectionMatrixInverse.copy(P).invert();
     U.tDepth.value = this.sc.depthTexture; U.tCol.value = this.sc.textures[0]; U.tBuf.value = this.sc.textures[1]; U.uRes.value.set(this.w, this.h);
     if (q.ao) { this.pAO.render(r, this.ao[0]); this.pBlur.u.tA.value = this.ao[0].texture; this.pBlur.u.uPx.value.set(2 / this.w, 2 / this.h); this.pBlur.render(r, this.ao[1]); this.pRes.u.tAO.value = this.ao[1].texture; }

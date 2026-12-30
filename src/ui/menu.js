@@ -2,6 +2,7 @@
 import { h, ICON, clear } from './dom.js';
 import { PRESETS, TOUCH } from '../gfx/pipeline.js';
 import { qualityCards } from './quality.js';
+import { TIP } from '../gfx/chip.js';
 import { AccountPanel } from './account.js';
 
 const KEYS = [['W A S D', 'Drive or walk'], ['Space', 'Handbrake: hold it and steer to drift. Jump on foot'], ['Shift', 'Nitrous in the car, run on foot'], ['Shift  twice', 'Ultraboost: a full tank at once, with twice the push. Press twice quickly'], ['E  Q', 'Fly up and down (Roadster). Let go to hover'], ['V', 'Turn a tipped car back onto its wheels, or free a jammed one'], ['F', 'Get in or out'], ['G', 'Cars'], ['T', 'Radio on or off'], ['M', 'Map'], ['C', 'Camera'], ['B', 'Look back'], ['R', 'Put car back on the road'], ['H', 'Horn'], ['L', 'Headlights'], ['Z  X  J', 'Left, right, hazards'], ['Q  E', 'Shift down, up (manual gearbox)'], ['N', 'Skip an hour'], ['P', 'Frame rate readout'], ['Esc', 'Settings']];
@@ -21,7 +22,7 @@ export class Menu {
   }
   // ---- tabs
   picture() {
-    const g = this.g, s = g.prof.set, pc = (v) => (v ? Math.round(v * 100) + '%' : 'Off'); return [h('div.sec', {}, h('h4', {}, 'Quality and resolution'), qualityCards(s.quality || g.q, (q) => { this.set('quality', q); g.setQuality(q); g.snd.click(); this.draw(); }), h('p.snote', {}, `Saved on this device. Drawing ${g.pipe.w} × ${g.pipe.h} at about ${Math.round(1000 / (g.ms || 16.7))} frames per second.`)),
+    const g = this.g, s = g.prof.set, pc = (v) => (v ? Math.round(v * 100) + '%' : 'Off'); return [h('div.sec', {}, h('h4', {}, 'Quality and resolution'), qualityCards(s.quality || g.q, (q) => { this.set('quality', q); g.setQuality(q); g.snd.click(); this.draw(); }), h('p.snote', {}, `Saved on this device. Drawing ${g.pipe.w} × ${g.pipe.h} at about ${Math.round(1000 / (g.ms || 16.7))} frames per second.${g.chip.name ? ` Graphics chip: ${g.chip.name}.` : ''}`), g.chip.small || g.chip.soft ? h('p.snote.warn', {}, g.chip.soft ? TIP.soft : TIP.small) : null),
       this.sw('Keep driving smooth', s.steady, (v) => { this.set('steady', v); g.setQuality(s.quality); }, 'Lowers the resolution a little when this device cannot keep up'), this.sw('Show frame rate', !this.perf.hidden, (v) => { this.perf.hidden = !v; }), this.sl('Field of view', 'fov', 50, 85, 1, (v) => v + '°'), this.sl('Camera shake', 'shake', 0, 1.5, 0.25, pc), this.effects()];
   }
   // One switch per effect. Those the chosen quality never draws are left out.

@@ -15,7 +15,7 @@ if (IBL === env) console.warn('car reflections: probe patch did not apply');
 export const LIGHTS = 9;
 let none; const blank = () => none || (none = new THREE.WebGLCubeRenderTarget(4).texture);
 export function carUniforms() {
-  return { uPaint: { value: new THREE.Color(0.5, 0.02, 0.02) }, uPaint2: { value: new THREE.Color(0.01, 0.01, 0.012) }, uFlip: { value: new THREE.Color(0, 0, 0) }, uFin: { value: new THREE.Vector4(0.6, 0.36, 1, 0.03) }, uFin2: { value: new THREE.Vector4(0, 0.4, 1, 0.03) }, uRim: { value: new THREE.Vector4(0.02, 0.02, 0.022, 0.3) }, uRimM: { value: 0.8 }, uCal: { value: new THREE.Color(0.6, 0.02, 0.01) }, uTint: { value: 0.7 }, uGold: { value: new THREE.Vector4(0, 0, 0, 0) }, uL: { value: new Float32Array(LIGHTS) }, uDirt: { value: 0 }, uPlateY: { value: 0.5 }, tPlate: { value: null }, tProbe: { value: blank() }, uProbe: { value: new THREE.Vector2(6, 0) }, uProbeOn: { value: 0 }, uAng: { value: 0 } };
+  return { uPaint: { value: new THREE.Color(0.5, 0.02, 0.02) }, uPaint2: { value: new THREE.Color(0.01, 0.01, 0.012) }, uFlip: { value: new THREE.Color(0, 0, 0) }, uFin: { value: new THREE.Vector4(0.6, 0.36, 1, 0.03) }, uFin2: { value: new THREE.Vector4(0, 0.4, 1, 0.03) }, uRim: { value: new THREE.Vector4(0.02, 0.02, 0.022, 0.3) }, uRimM: { value: 0.8 }, uCal: { value: new THREE.Color(0.6, 0.02, 0.01) }, uTint: { value: 0.7 }, uGold: { value: new THREE.Vector4(0, 0, 0, 0) }, uL: { value: new Float32Array(LIGHTS) }, uDirt: { value: 0 }, uPlateY: { value: 0.5 }, tPlate: { value: null }, tProbe: { value: blank() }, uProbe: { value: new THREE.Vector2(6, 0) }, uProbeOn: { value: 0 }, uAng: { value: 0 }, uUnder: { value: new THREE.Color(0, 0, 0) } };
 }
 const FP = 'varying vec4 vA,vB; varying vec3 vO,vNo; uniform vec3 uPaint,uPaint2,uFlip,uCal; uniform vec4 uFin,uFin2,uRim; uniform float uL[9]; uniform float uRimM,uDirt,uPlateY,uTint; uniform sampler2D tPlate; float CC=0.,CCR=.04; vec2 flk=vec2(0.);\n' + PROBE + /* glsl */`
 vec2 face(){ vec3 a=abs(vNo); return a.x>a.y&&a.x>a.z?vO.zy:a.y>a.z?vO.xz:vO.xy; }
@@ -41,11 +41,13 @@ const FM = /* glsl */`
   diffuseColor.rgb=alb;
   if(ch>0){ float I=uL[ch]; float g=ch==1?26.:ch==2?9.:ch==5||ch==6?11.:ch==7?9.:7.; vec3 lc=ch==3||ch==4?vec3(1.,.012,.008):ch==5||ch==6?vec3(1.,.3,.01):vec3(1.,.97,.93); if(ch<8)E+=lc*I*g; }
 `;
+// underglow catches the sills and the lower doors
+const UNDER = 'if(ty!=7&&ty!=8&&ty!=9&&ty!=13)E+=uUnder*(diffuseColor.rgb*.8+.035)*max(.3-vNo.y*.9,0.)*exp(-max(vO.y-.14,0.)*5.);\n';
 const FN = 'if(flk.x!=0.)normal=normalize(normal+vec3(flk,0.));';
 const subs = [['#include <lights_physical_fragment>', PHYS], ['#include <envmap_physical_pars_fragment>', IBL]];
 export const INST = { vp: 'attribute vec4 iPaint; attribute vec4 iL; attribute vec3 aX; varying vec3 vIP; varying vec4 vIL;', vm: 'vIP=iPaint.rgb; vIL=iL; if(aX.z>.5){ float sa=sin(iPaint.w),ca=cos(iPaint.w); vec2 q=transformed.yz-aX.xy; transformed.yz=aX.xy+vec2(q.x*ca-q.y*sa,q.x*sa+q.y*ca); }', vn: 'if(aX.z>.5){ float sb=sin(iPaint.w),cb=cos(iPaint.w); objectNormal.yz=vec2(objectNormal.y*cb-objectNormal.z*sb,objectNormal.y*sb+objectNormal.z*cb); }' };
 // Player and showroom cars.
-export function carMaterial(u, gid = 0.33) { return std({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.4, metalness: 0, gid }, { phys: true, key: 'car', vp: VP, vm: VM, fp: FP, fm: FM, fn: FN, uniforms: u, sub: subs }); }
+export function carMaterial(u, gid = 0.33) { return std({ clearcoat: 1, clearcoatRoughness: 0.03, roughness: 0.4, metalness: 0, gid }, { phys: true, key: 'car', vp: VP, vm: VM, fp: 'uniform vec3 uUnder;\n' + FP, fm: FM + UNDER, fn: FN, uniforms: u, sub: subs }); }
 export function glassMaterial(u) {
   return std({ transparent: true, depthWrite: false, roughness: 0.03, metalness: 0, side: THREE.FrontSide, premultipliedAlpha: true }, { key: 'carglass', vp: VP, vm: VM, uniforms: u, fp: 'varying vec4 vA,vB; varying vec3 vO,vNo; uniform float uTint; uniform vec4 uGold; uniform float uL[9];\n' + PROBE,
     fm: 'int ty=int(vB.b*31.875+.5); float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),5.); float ga; if(ty==5){ diffuseColor.rgb=vec3(.02); ga=.06; } else { diffuseColor.rgb=vec3(.004,.006,.007); ga=mix(.35,.96,uTint); if(uGold.a>0.){ diffuseColor.rgb=uGold.rgb; Mt=uGold.a; ga=mix(.72,.98,uTint); } } R=.03; if(uRain>.05){ float dr=texture2D(tNoise,vO.xz*7.+vO.y*5.).a; R+=dr*.12*uRain; }',

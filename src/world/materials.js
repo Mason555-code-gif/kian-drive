@@ -16,7 +16,7 @@ vec4 fieldCol(vec2 xz){ vec2 q=vec2(xz.x*.94+xz.y*.34,-xz.x*.34+xz.y*.94); q.x+=
 const SNOWLIT = /* glsl */`if(snow>.02){ vec3 L=directLight.direction; float nl=dot(normal,L); vec3 k=vec3(.10,.20,.36)*uSSS; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*max(vec3(0.),max(vec3(0.),(vec3(nl)+k)/((1.+k)*(1.+k)))-max(nl,0.))*snow; reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.88,.98,1.16),snow*uSSS);
       if(dist<38.&&uSSS>.5){ vec2 gp=xz*46.; vec3 h=h33(vec3(floor(gp),3.)); vec3 mn=normalize(tn+(h*2.-1.)*.75); vec3 hv=normalize(normalize(cameraPosition-wP)+uSunDir); float g=smoothstep(.985,.999,dot(mn,hv))*smoothstep(.42,.1,length(fract(gp)-.5)); reflectedLight.directSpecular+=directLight.color*g*snow*.22*smoothstep(38.,14.,dist); } }`;
 export function terrainMaterial() {
-  return std({ roughness: 1, metalness: 0 }, {
+  return std({ roughness: 1, metalness: 0 }, { thin: true,
     vp: LANDFN + /* glsl */`attribute vec4 iNode; varying float vMk;`,
     vn: /* glsl */`
       float sz=iNode.z, rg=iNode.w; vec2 gp=position.xz; vec2 w0=iNode.xy+gp*sz; float hh=hAt(w0); float ds=distance(uCam,vec3(w0.x,hh,w0.y)); float mk=clamp((ds/rg-.72)/.26,0.,1.);
@@ -108,7 +108,7 @@ export function groundMaterial() {
     fn: /* glsl */`{ vec3 wn=normalize(normal*mat3(viewMatrix)); if(wn.y>.6) wn=normalize(wn-vec3(bd.x,0.,bd.y)); normal=normalize(mat3(viewMatrix)*wn);
       float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),5.); gRefl=max(gRefl*(.3+fr),(1.-smoothstep(.04,.62,R))*(.025+.97*fr)); if(R<.9)gRefl=max(gRefl,fr*.22*smoothstep(.95,.6,R)); }`,
     // wet streets mirror the city above them: sharp in the puddles, drawn out and soft on the damp asphalt between
-    fe: /* glsl */`if(uMirY.y>.5&&uWet>.05){ float k=max(pud,.5*uWet*min(wetK,1.))*smoothstep(1.,.15,abs(wP.y-uMirY.x)); if(k>.01){ vec4 m=uMirM*vec4(wP.x,uMirY.x,wP.z,1.); vec2 u=m.xy/m.w*.5+.5; vec3 vw=normalize(cameraPosition-wP); float sp=mix(.085,.004,pud), j=h21(gl_FragCoord.xy+mod(uFrame,64.)*3.7); vec3 r=vec3(0.); u+=bd*vec2(.05,.11)*max(uRain,.25)+(dt.xy-.5)*.02*(1.-pud); for(int i=0;i<4;i++){ float o=((float(i)+j)*.25-.5)*sp; r+=min(texture2D(tMir,clamp(u+vec2(o*.12*(mod(float(i),2.)*2.-1.),o),vec2(.002),vec2(.998))).rgb,vec3(6.)); } r*=.25;
+    fe: /* glsl */`if(uMirY.y>.01&&uWet>.05){ float k=uMirY.y*max(pud,.5*uWet*min(wetK,1.))*smoothstep(1.,.15,abs(wP.y-uMirY.x)); if(k>.01){ vec4 m=uMirM*vec4(wP.x,uMirY.x,wP.z,1.); vec2 u=m.xy/m.w*.5+.5; vec3 vw=normalize(cameraPosition-wP); float sp=mix(.085,.004,pud), j=h21(gl_FragCoord.xy+mod(uFrame,64.)*3.7); vec3 r=vec3(0.); u+=bd*vec2(.05,.11)*max(uRain,.25)+(dt.xy-.5)*.02*(1.-pud); for(int i=0;i<4;i++){ float o=((float(i)+j)*.25-.5)*sp; r+=min(texture2D(tMir,clamp(u+vec2(o*.12*(mod(float(i),2.)*2.-1.),o),vec2(.002),vec2(.998))).rgb,vec3(6.)); } r*=.25;
       float f5=.03+.97*pow(1.-clamp(vw.y,0.,1.),5.); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,r*f5*mix(.6,1.,pud),k); gRefl*=1.-k; } }`,
   });
 }
@@ -165,7 +165,7 @@ export function buildingMaterial(signs) {
 
 // ------------------------------------------------------------------ water
 export function waterMaterial(water) {
-  return std({ roughness: 0.06, metalness: 0, color: 0x061a22 }, {
+  return std({ roughness: 0.06, metalness: 0, color: 0x061a22, gid: 0.66 }, {
     uniforms: { tWater: { value: water }, uLevel: { value: 0 } }, vp: LANDFN, fp: LANDFN + `uniform sampler2D tWater,tMir; uniform mat4 uMirM; uniform vec2 uMirY; uniform float uLevel;`,
     fm: /* glsl */`
       vec2 xz=wP.xz; float dist=distance(wP,cameraPosition); float dep=uLevel-hAt(xz); if(abs(xz.x)>5100.||xz.y<-5100.||xz.y>(uFold>.5?11500.:5100.))dep=60.; float t=uTime;
@@ -175,7 +175,7 @@ export function waterMaterial(water) {
       float fo=texture2D(tNoise,xz*.06+wv*.1+vec2(t*.01)).r; float swash=dep+.55*sin(t*.55+xz.x*.02+xz.y*.017)+.3*(fo-.5); float foam=smoothstep(.95,.25,swash)*smoothstep(.38,.62,fo+.22*smoothstep(.7,.0,swash)); float br=smoothstep(.12,.0,abs(fract(dep*.16-t*.09+fo*.3)-.5)-.02)*smoothstep(5.5,1.4,dep)*smoothstep(.2,1.2,dep)*(uLevel>1.?0.:1.); foam=max(foam,br*smoothstep(.45,.7,fo)*.7); foam*=uLevel>1.?.25:1.; c=mix(c,vec3(.72,.76,.78),clamp(foam,0.,1.)); diffuseColor.rgb=c; R=mix(mix(.05,.16,smoothstep(200.,3000.,dist)),.8,foam); if(dep<-.6)discard;`,
     fn: `normal=normalize(mat3(viewMatrix)*wn2); { float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),5.); gRefl=(1.-clamp(foam,0.,1.))*(.03+.97*fr); }`,
     // the mirrored picture, pulled about by the ripples and stretched towards the viewer as on real water
-    fe: /* glsl */`if(uMirY.y>.5&&abs(uLevel-uMirY.x)<.3){ vec4 m=uMirM*vec4(wP.x,uLevel,wP.z,1.); vec2 u=m.xy/m.w*.5+.5; vec3 vw=cameraPosition-wP; float D=length(vw); vw/=D; vec2 fw=normalize(vw.xz+1e-5),tl=vec2(dot(wn2.xz,vec2(-fw.y,fw.x))*(.10+.5*vw.y),dot(wn2.xz,fw)); vec2 of=tl*vec2(.55,.8)*mix(1.,.45,smoothstep(60.,900.,D)); float j=h21(gl_FragCoord.xy+mod(uFrame,64.)*3.7); vec3 r=vec3(0.); for(int i=0;i<4;i++){ vec2 q=u+of*(.35+.4*(float(i)+j)); r+=texture2D(tMir,clamp(q,vec2(.002),vec2(.998))).rgb; } r*=.25;
-      float nv=clamp(dot(wn2,vw),.03,1.),f5=.02+.98*pow(1.-nv,4.4); reflectedLight.indirectSpecular=r*f5*(1.-clamp(foam,0.,1.)); gRefl=0.; } else if(uLevel>1.)reflectedLight.indirectSpecular*=.5;`,
+    fe: /* glsl */`if(uLevel>1.)reflectedLight.indirectSpecular*=.5; if(uMirY.y>.01&&abs(uLevel-uMirY.x)<.3){ vec4 m=uMirM*vec4(wP.x,uLevel,wP.z,1.); vec2 u=m.xy/m.w*.5+.5; vec3 vw=cameraPosition-wP; float D=length(vw); vw/=D; vec2 fw=normalize(vw.xz+1e-5),tl=vec2(dot(wn2.xz,vec2(-fw.y,fw.x))*(.10+.5*vw.y),dot(wn2.xz,fw)); vec2 of=tl*vec2(.55,.8)*mix(1.,.45,smoothstep(60.,900.,D)); float j=h21(gl_FragCoord.xy+mod(uFrame,64.)*3.7); vec3 r=vec3(0.); for(int i=0;i<4;i++){ vec2 q=u+of*(.35+.4*(float(i)+j)); r+=texture2D(tMir,clamp(q,vec2(.002),vec2(.998))).rgb; } r*=.25;
+      float nv=clamp(dot(wn2,vw),.03,1.),f5=.02+.98*pow(1.-nv,4.4); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,r*f5*(1.-clamp(foam,0.,1.)),uMirY.y); gRefl*=1.-uMirY.y; }`,
   });
 }

@@ -4,9 +4,10 @@ import { geoTransfer } from '../math.js';
 import { SatPainter, TILE } from './sat.js';
 import { buildRace } from '../race/plan.js';
 import { buildSite } from './sitemesh.js';
+import { cluster } from './cluster.js';
 import { buildLine, buildGround, buildBuildings } from './mesh.js';
 let sat = null, cv = null, R, lines, grids, juncs;
-const post = (id, g) => postMessage({ id, g }, geoTransfer(g));
+const post = (id, g, S) => { cluster(g, S); postMessage({ id, g: { v: g.v, n: g.n, a: g.a, b: g.b, i: g.i, r: g.r, sp: g.sp, nv: g.nv, ni: g.ni } }, [...geoTransfer(g), g.r.buffer, g.sp.buffer]); };
 onmessage = (e) => {
   const m = e.data;
   if (m.t === 'plan') {
@@ -21,5 +22,5 @@ onmessage = (e) => {
   } else if (m.t === 'line') post(m.id, buildLine(lines[m.l], m.a, m.b, juncs, grids[0]));
   else if (m.t === 'ground') post(m.id, buildGround(grids[m.g], m.c));
   else if (m.t === 'site') post(m.id, buildSite(grids[m.g], grids[m.g].sites[m.s], m.c));
-  else if (m.t === 'bld') post(m.id, buildBuildings(R, m.list, m.lod));
+  else if (m.t === 'bld') post(m.id, buildBuildings(R, m.list, m.lod), m.lod ? 160 : 48);
 };

@@ -3,6 +3,7 @@ import { inset, tidy } from '../world/sitemesh.js';
 import * as THREE from 'three';
 import { PG, propMaterial } from '../gfx/pg.js';
 import { std, G, depthMat } from '../gfx/core.js';
+import { cull } from '../gfx/passes.js';
 import { rng, clamp, lerp, damp } from '../math.js';
 
 // Joint rest positions for a 1.8 m figure.
@@ -60,7 +61,7 @@ export class Crowd {
     const vp = 'attribute vec3 aC; attribute vec4 aM; attribute float iV; attribute float aBn; attribute vec2 iW; varying vec3 vC; varying vec4 vM; varying float vV; vec3 rx(vec3 p,vec2 c,float a){ float s=sin(a),k=cos(a); vec2 q=p.yz-c; return vec3(p.x,c.x+q.x*k-q.y*s,c.y+q.x*s+q.y*k); }', bend = (v, z) => `{ int b=int(aBn+.5); float s=sin(iW.x),a=iW.y; vec2 hip=vec2(${z ? '0.' : '.94'},0.),kn=vec2(${z ? '0.' : '.5'},0.),sh=vec2(${z ? '0.' : '1.44'},0.),el=vec2(${z ? '0.' : '1.16'},0.); float L=(b==1||b==3||b==5||b==7)?1.:-1.; if(b==3||b==4)${v}=rx(${v},kn,max(0.,sin(iW.x+1.9+(L<0.?3.1416:0.)))*.8*a); if(b>=1&&b<=4)${v}=rx(${v},hip,-s*L*.45*a); if(b==7||b==8)${v}=rx(${v},el,-.35*a-.1); if(b>=5)${v}=rx(${v},sh,s*L*.4*a); }`;
     const proto = propMaterial(); void proto; const mat = std({}, { vp, vn: bend('objectNormal', 1), vm: 'vC=aC; vM=aM; vV=iV; ' + bend('transformed', 0) + ' transformed.y+=abs(cos(iW.x))*-.03*iW.y;', fp: 'varying vec3 vC; varying vec4 vM; varying float vV;', fm: 'diffuseColor.rgb=vC; R=vM.x; Mt=vM.y;' }), dm = depthMat({ side: THREE.FrontSide, vp: vp.replace(/varying [^;]+;/g, ''), vm: bend('transformed', 0) });
     for (let v = 0; v < VAR; v++) { const f = v % 2 ? 'f' : 'm', pick = (A) => A[(r() * A.length) | 0], P = parts({ top: pick(TOPS), leg: pick(LEGS), shoe: [0.03, 0.028, 0.026], skin: SKIN[v % 4], hair: HAIR[(v * 3) % 4], coat: v % 3 === 0 ? pick(TOPS).map((q) => q * 0.4) : null, sleeve: v % 3 === 1 ? pick(TOPS) : null }, f), all = new PG(); const bn = []; for (const n in P) { const g = P[n], o = all.p.length / 3; all.p.push(...g.p); all.n.push(...g.n); all.c.push(...g.c); all.m.push(...g.m); all.u.push(...g.u); for (const i of g.i) all.i.push(i + o); for (let i = 0; i < g.p.length / 3; i++) bn.push(ID[n]); }
-      const geo = all.geo(); geo.setAttribute('aBn', new THREE.Float32BufferAttribute(bn, 1)); const m = new THREE.InstancedMesh(geo, mat, this.cap); m.iw = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); m.iw.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iW', m.iw); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = dm; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.root.add(m); this.meshes.push(m); }
+      const geo = all.geo(); geo.setAttribute('aBn', new THREE.Float32BufferAttribute(bn, 1)); const m = new THREE.InstancedMesh(geo, mat, this.cap); m.iw = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); m.iw.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iW', m.iw); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = dm; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.root.add(m); m.li = cull(m, { r: 1.4, up: 0.9, view: true }); this.meshes.push(m); }
     this.setCount(n); this.o = [0, 0]; this.r = r; this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.up = new THREE.Vector3(0, 1, 0); this.v3 = new THREE.Vector3(); this.nn = [0, 0]; this.s3 = new THREE.Vector3();
   }
   setCount(n) { this.n = n; while (this.peds.length > n) this.peds.pop(); }
@@ -117,7 +118,7 @@ export class Crowd {
       if (walking && mv < 0.35) { p.stuck += dt; if (p.stuck > 1.4) { p.stuck = 0; p.d *= -1; p.side *= -1; p.turns++; } } else { p.stuck = Math.max(0, p.stuck - dt * 2); if (mv > 0.8) p.turns = Math.max(0, p.turns - dt * 0.15); }
       if (p.sp > 0.35) { let dy = Math.atan2(p.vx, p.vz) - p.yaw; dy = ((dy + Math.PI * 3) % (Math.PI * 2)) - Math.PI; p.yaw += clamp(dy * Math.min(1, dt * 9), -dt * 9, dt * 9); } p.amp = damp(p.amp, clamp(p.sp / 1.15, 0, 1) + clamp((p.sp - 2) / 6, 0, 0.6), 12, dt); p.ph += dt * p.sp * lerp(4.3, 2.7, clamp((p.sp - 1.6) / 3, 0, 1));
       const m = this.meshes[p.k], c = cnt[p.k]; if (c >= this.cap || d > 150) continue; cnt[p.k]++; this.q.setFromAxisAngle(this.up, p.yaw); this.m4.compose(this.v3.set(p.x, p.y, p.z), this.q, this.s3.set(p.sc, p.sc, p.sc)).toArray(m.instanceMatrix.array, c * 16); m.iw.array[c * 2] = p.ph; m.iw.array[c * 2 + 1] = p.amp;
-    } this.meshes.forEach((m, i) => { m.count = cnt[i]; m.visible = cnt[i] > 0; m.instanceMatrix.needsUpdate = true; m.iw.needsUpdate = true; });
+    } this.meshes.forEach((m, i) => { m.count = cnt[i]; m.li.v++; });
   }
   inside(x, z, y) { let hit = false; this.world.solids(x, z, 0.8, (k, cx, cz, hx, hz, c, s, top) => { if (!hit && y < top - 0.3 && this.gap(x, z, cx, cz, hx, hz, c, s) < 0.05) hit = true; }); return hit; }
 }

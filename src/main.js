@@ -50,6 +50,7 @@ let fl; function flash(t) { if (fl) fl.remove(); fl = h('div.toasts', { style: {
 // Into the city. entry: a car to bring out on arrival.
 async function play(entry) {
   if (where !== 'home' || moving) return; moving = true; if (open) api.close(true); music.unlock(); home.leaving(); snd.click(); game.keys = {}; await game.home.stop(); where = 'play'; moving = false; home.hide(); hud.el.classList.remove('off'); hud.wallet(); tune(); canvas.tabIndex = -1; canvas.focus(); const c = prof.car(prof.d.active) || prof.d.cars[0], out = entry && entry.uid ? entry : null;
+  if ((game.chip.small || game.chip.soft) && prof.set.told !== game.chip.name) { prof.set.told = game.chip.name; prof.save(); setTimeout(() => hud.toast(game.chip.soft ? 'Your browser is not using the graphics chip. Settings, Graphics shows how to turn it on' : 'Your browser is using the small built-in graphics chip. Settings, Graphics shows how to switch', 9000), 4000); }
   touch(); if (out) await game.spawn(out); else if (!prof.d.cars.length) hud.toast(TOUCH ? 'Tap Cars to buy your first car' : 'Press G or Cars to buy your first car', 7000); else if (!game.car) game.spawn(c);
 }
 // ---- racing
