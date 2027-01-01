@@ -24,7 +24,7 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 - **Places to go inside**: 21 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
 - **28 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip. The fastest is the Yangwang U9 Xtreme and the quickest off the line is the Tesla Roadster; the 0 to 100 bars are worked out from every car's own numbers against those two.
-- **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In Modify everything can be tried on first: it goes into a cart with a live total, items can be taken out again, and one check-out pays for the lot. Part prices grow with the price of the car. In the stat bars white is the car as built, green what its parts add; nitrous is not counted. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
+- **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In Modify everything can be tried on first: it goes into a cart with a live total, items can be taken out again, and one check-out pays for the lot. Part prices grow with the price of the car. Every part says in green what it would improve. In the stats white is the car as it is now and green what the cart would add; at check-out the green flows into the white. 60–TS is the time from 60 km/h to top speed. Nitrous is not counted. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
 - **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
 - Synthesised engine sound for each engine layout, and an electric drive sound for EVs.
@@ -46,9 +46,10 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 | V | Turn a tipped car back onto its wheels, or free one that is stuck in something |
 | Z X J | Left, right, hazard lights |
 | Q E | Shift down, up (manual) |
-| Shift | Nitrous in the car (fit it under Cars, Modify, Parts), run on foot |
+| Shift | Nitrous in the car, called Boost in an electric one (fit it under Cars, Modify, Parts), run on foot |
 | Enter | Start a time trial, when asked at the start line of the island loop |
-| Shift twice | Ultraboost: with a full tank, twice the push and the tank empties three times as fast |
+| Shift twice | Ultraboost (SuperBoost in an electric car): with a full bar, twice the push and it empties three times as fast |
+| Q | Launch Control, at a standstill, in cars that reach 60 km/h in under 2 seconds |
 | E, Q | Fly up, down (Tesla Roadster only, not in races) |
 | N, P | Skip an hour, frame rate readout |
 
@@ -64,13 +65,17 @@ Hold the handbrake and steer: the steering sets how far the tail comes out, and 
 
 ### Flying
 
-The Tesla Roadster has cold-gas thrusters in place of nitrous: compressed nitrogen blown through ten nozzles. Shift boosts. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground. On an empty tank E and Q still work, but there is no boost.
+Cars with a 0–60 km/h under 2 seconds have Launch Control, and upgrades can bring a car under that line. Stop (or roll below 5 km/h), press Q or the switch beside the speedometer, and the next launch is as quick as the car's stats say. It switches itself off after that launch. Without it no car gets to 60 km/h in less than 1.5 seconds. With a manual gearbox Q arms it when standing in first gear; pressing Q again goes on to reverse.
 
-The Yangwang U9 Xtreme can be fitted with jump suspension, as on the real U9. E (or the Jump button on a phone) makes it squat and spring up to 1.7 m off the road. Nitrous works in the air. It is off in races.
+Electric cars show their boost as a straight bar of lightning under the speedometer, purple during a SuperBoost. Nothing comes out of the back of them.
+
+The Tesla Roadster has cold-gas thrusters for flying: compressed nitrogen blown through nozzles underneath and on its flanks. On the road, Shift boosts like in any electric car. E lifts off and climbs, Q comes down, and letting go of both hovers. W, S, A and D fly it. It can land on flat ground and on roofs. The tanks last about a minute in the air and refill on the ground. On an empty tank E and Q still work, but there is no boost.
+
+The Yangwang U9 Xtreme can be fitted with jump suspension, as on the real U9. E (or the Jump button on a phone) makes it squat and spring up to 1.7 m off the road. Boost works in the air. It is off in races.
 
 ### On a phone
 
-On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitro once fitted: hold it, slide up from Gas, or tap it twice on a full tank for the ultraboost), with Get out, radio, camera, reset, horn and turn-over above. The Roadster adds Up and Down. Tap the radar for the full map.
+On foot, the left thumb is a joystick (push it to the edge to run), dragging anywhere else looks around, and buttons appear for getting in, buying and jumping. In a car, the joystick is replaced by a left/right steering pad (further from the middle steers harder), Brake, Gas and Handbrake (plus Nitrous or Boost once fitted: hold it, slide up from Gas, or tap it twice on a full tank for the ultraboost), with Get out, radio, camera, reset, horn and turn-over above. The Roadster adds Up and Down. Tap the radar for the full map.
 
 `?touch` in the address forces the phone layout on a computer.
 

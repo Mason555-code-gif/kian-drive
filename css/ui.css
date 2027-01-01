@@ -134,20 +134,21 @@ kbd{display:inline-block;min-width:1.75em;padding:.16em .45em .06em;border:1.5px
 .info .sub{color:var(--dim);font-weight:600;margin-top:5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pi{display:inline-flex;gap:7px;background:#fff;color:#16181a;border-radius:6px;padding:3px 8px 0;font-weight:800;font-size:15px;line-height:1.5}
 .pi i{font-style:normal;color:var(--green)}
-.spec{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:18px 0 16px}
-.spec div{border-top:1px solid var(--line);padding-top:8px}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:14px 0 12px}
+.spec div{border-top:1px solid var(--line);padding-top:6px}
 .spec dt{color:var(--dim);font-size:13.500px;font-weight:600}
 .spec dd{margin:0;font-weight:800;font-size:18px;line-height:1.2}
 .spec dd small{font-size:13px;font-weight:700;color:var(--dim)}
 .half{color:var(--dim);font-size:13.5px;font-weight:600;line-height:1.4;margin:0 0 16px;text-wrap:pretty}
 dl{margin:0}
-.bars{display:grid;gap:9px}
+.bars{display:grid;gap:7px;margin-top:14px}
 .bar{display:grid;grid-template-columns:98px minmax(0,1fr) 34px;gap:10px;align-items:center;font-weight:700;font-size:14px}
 .bar .t{height:9px;background:rgba(255,255,255,.13);border-radius:3px;overflow:hidden;position:relative}
 .bar .t i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:3px;transition:width .3s}
-.bar .t u{position:absolute;inset:0 auto 0 0;background:#55c79a;border-radius:3px;transition:width .3s}
-.bar .t.less u{background:var(--cone)}
+.bar .t u{position:absolute;inset:0 auto 0 0;background:#55e6a5;box-shadow:0 0 9px rgba(90,255,175,.65);border-radius:3px;transition:width .3s}
+.bar .t u.less{background:var(--cone);box-shadow:none}
 .bar span:last-child{text-align:right}
+.bars.wide .bar{grid-template-columns:98px minmax(0,1fr) 66px}
 .act{padding:14px 20px 18px;display:grid;gap:9px;border-top:1px solid var(--line)}
 .act .price{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;color:var(--dim)}
 .act .price b{font-size:25px;color:#fff;font-weight:800}
@@ -167,9 +168,11 @@ dl{margin:0}
 .part h4{margin:0 0 7px;font-size:16px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
 .part .note{margin:-2px 0 9px;color:var(--dim);font-size:14px;line-height:1.35}
 .part h4 span{font-weight:600;color:var(--dim);font-size:14px;text-align:right}
-.lv{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
-.lv button{min-height:44px;padding:7px 5px 4px;background:rgba(255,255,255,.08);font-weight:700;font-size:13.500px;line-height:1.15}
-.lv button small{display:block;color:var(--dim);font-weight:600;font-size:13px}
+.lv{display:grid;gap:5px}
+.lv button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;min-height:44px;padding:11px 12px 8px;background:rgba(255,255,255,.08);border-radius:9px;text-align:left;line-height:1.2}
+.lv button b{font-weight:800;font-size:15px}
+.lv button small{color:var(--dim);font-weight:700;font-size:14px}
+.lv em{grid-column:1/3;display:flex;flex-wrap:wrap;gap:1px 12px;font-style:normal;font-weight:700;font-size:13.5px;line-height:1.35;color:var(--dim)}.lv em:empty{display:none}.lv em span{white-space:nowrap}
 .lv button:hover{background:rgba(255,255,255,.16)}
 .lv button[aria-pressed=true]{background:#fff;color:#16181a}.lv button[aria-pressed=true] small{color:#4c5254}
 .sl{display:grid;gap:3px;padding:13px 16px 2px;font-weight:700}
@@ -184,7 +187,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 .empty{padding:30px 24px;display:grid;gap:14px;justify-items:start;font-weight:600;color:var(--dim)}
 .empty h3{color:#fff;font-size:24px;font-weight:800;line-height:1.1}
 .subnav{display:flex;flex-wrap:wrap;gap:4px;padding:12px 12px 8px;border-bottom:1px solid var(--line)}
-.subnav button{padding:9px 13px 6px;min-height:40px;font-weight:700;color:var(--dim)}
+.subnav button{padding:9px 10px 6px;min-height:40px;font-weight:700;color:var(--dim)}
 .subnav button[aria-selected=true]{background:rgba(255,255,255,.15);color:#fff}
 .scr{overflow-y:auto;padding-bottom:16px;scrollbar-width:thin;scrollbar-color:#5b6063 transparent;flex:1}
 
@@ -545,8 +548,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 @media (orientation:landscape) and (max-width:800px){.touch .lc{--lh:24px}.touch #hud:has(.lc[data-s=ask]) .gauge{opacity:0}.touch .lc[data-s=ask]{--lx:0px}}
 @media (orientation:portrait){.touch .lc{--lx:-66px;--lh:28px;--lb:calc(302px + env(safe-area-inset-bottom,0px))}.touch .radio-on .lc{--lb:calc(368px + env(safe-area-inset-bottom,0px))}.touch .lcq{font-size:14.5px;gap:10px;padding:7px 7px 7px 13px}.touch .lcgo{padding:11px 14px 7px;font-size:16px;min-height:44px}}
 /* A second bar for what goes past 100, and the list of ways to sort the shop */
-.bar.over{margin-top:-4px;row-gap:5px}.bar.over .t{grid-column:2}.bar.over .t i{background:#55c79a}.bar.over small{grid-column:2/4;font-size:13px;font-weight:600;line-height:1.2;color:var(--dim)}
-.bar.jet .t{overflow:visible}.bar.jet .t i{background:linear-gradient(90deg,#1748ff,#1fb0ff 58%,#a45bff);box-shadow:0 0 12px 1px rgba(40,130,255,.75)}.bar.jet .num{color:#8fd0ff}
+.bar.jet{margin-top:-4px;row-gap:5px}.bar.jet small{grid-column:2/4;font-size:13px;font-weight:600;line-height:1.2;color:var(--dim)}
+.bar.jet .t{overflow:visible}.bar.jet .t i{background:linear-gradient(90deg,#0a34ff,#14a0ff 62%,#96f0ff);box-shadow:0 0 12px 1px rgba(40,130,255,.75)}.bar.jet .num{color:#8fd0ff}
 .sortb{display:inline-flex;align-items:center;gap:9px}.sortb i{width:7px;height:7px;margin-top:-6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s,margin .16s}.sortb[aria-expanded=true]{background:rgba(255,255,255,.2)}.sortb[aria-expanded=true] i{transform:rotate(225deg);margin-top:0}
 .sorts{position:absolute;z-index:6;min-width:206px;padding:6px;border-radius:12px;background:#2a2e31;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 18px 40px -8px rgba(0,0,0,.7);animation:sortin .15s cubic-bezier(.2,.9,.3,1)}@keyframes sortin{from{opacity:0;transform:scale(.95)}}
 .sorts button{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:44px;padding:10px 12px 7px;border-radius:8px;font-weight:700;font-size:15px;text-align:left}.sorts button:hover,.sorts button:focus-visible{background:rgba(255,255,255,.1)}
@@ -554,18 +557,38 @@ input[type=range]::-moz-range-thumb{width:20px;height:24px;border-radius:5px;bac
 .card .num:has(.by){display:flex;justify-content:space-between;gap:10px}.card .by{color:var(--ink);font-weight:700}
 @media (max-width:1080px){#cars .chips .sortb{position:sticky;right:0;order:9;background:#43484b;box-shadow:-14px 0 12px 0 #16181a,14px 0 0 0 #16181a}#cars .chips .sortb[aria-expanded=true]{background:#565c60}}
 /* mod shop cart */
-.bar .t b{position:absolute;inset:0 auto 0 0;border-radius:3px;background:#6dffb8;box-shadow:0 0 9px rgba(90,255,175,.7);transition:width .3s}
+.gain{display:inline-block;margin-left:8px;color:#6dffb8;font-weight:800;font-size:15px;white-space:nowrap}.gain.loss,.lv .dn{color:var(--cone)}.gain.even{color:var(--dim)}.lv .up{color:#6dffb8}.bar .gain{margin-left:5px;font-size:14px}.info .sub .gain{margin-left:-2px}.spec .v,.bar .v{display:inline-block}
 .gnote{color:var(--dim);font-size:14px;font-weight:600;line-height:1.35}.info .gnote{margin-top:14px}
-.spec .up{color:#6dffb8}.spec .dn{color:var(--cone)}.spec .up small,.spec .dn small{color:inherit}
-.act.pay .price{align-items:center;gap:10px}.act.pay .price b{white-space:nowrap}
+.row>:only-child{grid-column:1/-1}.act.pay .row{width:100%}.act.pay .price{align-items:center;gap:10px}.act.pay .price b{white-space:nowrap}
 @media (max-width:760px) and (orientation:portrait){#cars.incart .body{grid-template-rows:23vh minmax(0,1fr)}#cars.incart .body>.col:first-child{display:none}}
 .cartb{display:inline-flex;align-items:center;gap:9px;padding:10px 13px 8px;border-radius:9px;background:var(--panel2);color:#fff;font-weight:800;font-size:15px}.cartb:hover{background:#30353a}
 .cartb i{font-style:normal;min-width:24px;padding:4px 7px 1px;border-radius:7px;background:#fff;color:#16181a;font-size:14px;line-height:1.2;text-align:center}
 .cartb.bump i{animation:bump .34s cubic-bezier(.2,1.5,.4,1)}@keyframes bump{0%{transform:scale(1.5);background:#6dffb8}100%{transform:none}}
-.lv button.new{outline:2px solid #6dffb8;outline-offset:-2px}
+.lv button[aria-pressed=true]{background:#fff;color:#16181a}.lv button[aria-pressed=true] :is(small,em){color:#4a5054}.lv button.new{background:rgba(85,230,165,.16);color:#fff;box-shadow:inset 0 0 0 2px #6dffb8}.lv button.new small{color:#6dffb8}.lv button.new em{color:var(--dim)}
 .cart{list-style:none;margin:16px 0 14px;padding:0}.cart li{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-weight:700}
 .cart li b{display:block;font-weight:800}.cart li div span{color:var(--dim);font-size:14px;font-weight:600}.cart .dot{display:inline-block;width:34px;height:14px;margin-top:4px;border-radius:4px;border:1px solid rgba(255,255,255,.35)}
 .cart .rm{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;color:var(--dim)}.cart .rm:hover{background:#3a2224;color:#fff}.cart .rm svg{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){.cartb.bump i{animation:none}}
 #pad .leap{position:absolute;right:calc(20px + min(78px,19vw) + var(--rr));bottom:calc(186px + var(--b));width:min(94px,24vw);height:48px;display:flex;align-items:center;justify-content:center;gap:5px;overflow:hidden;background:rgba(20,54,42,.74);box-shadow:inset 0 0 0 1.5px rgba(169,230,205,.55);color:rgba(255,255,255,.75)}#pad .leap[hidden]{display:none}
 #pad .leap i{position:absolute;inset:auto 0 0;height:calc(var(--n,1)*100%);background:rgba(85,199,154,.4)}#pad .leap svg,#pad .leap small{position:relative}#pad .leap small{font-size:14px;font-weight:800}#pad .leap.ready{color:#fff;box-shadow:inset 0 0 0 2px #a9e6cd}
+/* The boost bar of electric cars, under the speedometer and a little wider than it */
+.volt{position:absolute;left:0;width:calc(100%*330/290)!important;aspect-ratio:330/92!important;bottom:-7.5%;transform:translateX(-8%);pointer-events:none}.gauge .volt[hidden]{display:none}
+.nitro.ev{--a:#0a34ff;--b:#14a0ff;--c:#96f0ff;--g:rgba(60,170,255,.85)}.nitro.ev.low{--a:#082a9c;--b:#0f6bb8;--c:#3fa6d8;--g:rgba(40,110,200,.5)}.nitro.ev.ultra{--a:#5c0cff;--b:#ba16ff;--c:#ff78ff;--g:rgba(190,50,255,.9)}.nitro.ev .fill{clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+/* Launch control */
+.lcs{position:absolute;right:calc(20px + clamp(210px,21vw,290px));bottom:98px;display:grid;grid-template-columns:auto 42px;align-items:center;gap:7px 14px;padding:12px 13px 9px 15px;border-radius:12px;background:rgba(15,17,19,.82);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16),0 8px 22px rgba(0,0,0,.3);color:#fff;text-align:left;pointer-events:auto;transition:opacity .25s,box-shadow .2s}.lcs[hidden]{display:none}
+.lcs span{font-weight:800;font-size:13.5px;line-height:1.12;letter-spacing:.02em}.lcs i{position:relative;width:42px;height:22px;border-radius:12px;background:rgba(255,255,255,.17);transition:background .16s}.lcs i::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .16s cubic-bezier(.3,1.4,.5,1)}
+.lcs small{font-weight:800;font-size:13px;color:var(--dim)}.lcs kbd{justify-self:end}.lcs[data-s=off]{opacity:.45}
+.lcs[data-s=on],.lcs[data-s=go]{box-shadow:inset 0 0 0 2px #6dffb8,0 0 22px 2px rgba(85,230,165,.45)}.lcs[data-s=on] i,.lcs[data-s=go] i{background:#12b981}.lcs[data-s=on] i::after,.lcs[data-s=go] i::after{transform:translateX(20px)}.lcs[data-s=on] small,.lcs[data-s=go] small{color:#6dffb8}.lcs[data-s=on]{animation:lcarm .8s ease-in-out infinite alternate}@keyframes lcarm{to{box-shadow:inset 0 0 0 2px #6dffb8,0 0 34px 8px rgba(85,230,165,.6)}}
+.racing .lcs{right:calc(20px + clamp(230px,24vw,340px))}
+.touch .lcs{right:auto;left:calc(12px + var(--l));bottom:calc(302px + var(--b));padding:11px 12px 8px 13px;gap:5px 12px}.touch .lcs kbd{display:none}.touch #hud:has(.gears:not([hidden])) .lcs{bottom:calc(364px + var(--b))}
+@media (orientation:landscape){.touch .lcs{left:auto;right:calc(372px + var(--rr));bottom:calc(16px + var(--b))}.touch #hud:has(.gears:not([hidden])) .lcs{bottom:calc(16px + var(--b))}}
+@media (orientation:landscape) and (max-width:760px){.touch .lcs{grid-template-columns:42px;justify-items:center}.touch .lcs span{font-size:12px;text-align:center}.touch .lcs small{display:none}}
+@media (prefers-reduced-motion:reduce){.lcs[data-s=on]{animation:none}}
+@media (orientation:portrait){.touch #hud:has(#pad.nos):has(.volt:not([hidden])) .gauge{bottom:calc(240px + var(--b))}.touch #hud:has(#pad.nos.fly):has(.volt:not([hidden])) .gauge{bottom:calc(254px + var(--b))}}
+/* The mod shop on an upright phone: every figure in sight next to the parts */
+@media (max-width:620px){
+  #cars[data-tab=modify] .body{grid-template-rows:16vh minmax(0,1fr) minmax(0,min(46vh,392px))}#cars[data-tab=modify] .under p:first-child{display:none}
+  #cars[data-tab=modify] .info{padding:12px 14px 10px}#cars[data-tab=modify] .info select{margin-bottom:10px!important;min-height:38px;padding-block:8px 6px}#cars[data-tab=modify] .info h3{font-size:19px;display:inline;margin-right:9px}#cars[data-tab=modify] .info select~h3{display:none}#cars[data-tab=modify] .spec div:last-child{grid-column:span 2}#cars[data-tab=modify] .info .sub{display:inline-flex;vertical-align:2px}#cars[data-tab=modify] .info .sub+p,#cars[data-tab=modify] .half,#cars[data-tab=modify] .act .gnote,#cars[data-tab=modify] .info .gnote{display:none}
+  #cars[data-tab=modify] .bars{grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:10px}#cars[data-tab=modify] .bar:not(.jet){grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;font-size:13px}#cars[data-tab=modify] .bar:not(.jet) .t{grid-row:2;grid-column:1/-1;height:7px}#cars[data-tab=modify] .bar.jet{margin:0}
+  #cars[data-tab=modify] .spec{grid-template-columns:1fr 1fr 1fr;gap:6px 10px;margin:10px 0 0}#cars[data-tab=modify] .spec div{padding-top:4px}#cars[data-tab=modify] .spec dt{font-size:12.5px}#cars[data-tab=modify] .spec dd{font-size:15px}#cars[data-tab=modify] .spec dd small{font-size:12px}#cars[data-tab=modify] .spec .gain{font-size:13px;margin-left:4px}
+}

@@ -8,10 +8,11 @@ export const G = {
   tLamp: { value: null }, uLamp: { value: new THREE.Vector4(0, 0, 512, 0) },
   tProbe: { value: null }, uProbeOn: { value: 0 }, uFrame: { value: 0 }, uSkyAmb: { value: 1 }, uCam: { value: new THREE.Vector3() },
   tHeight: { value: null }, tBio: { value: null }, tLand: { value: null }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uTown: { value: 0.55 }, uFold: { value: 0 }, uGlow: { value: new THREE.Vector3() }, uNeon: { value: 0.3 },
-  uSoft: { value: 0 }, uSSS: { value: 1 }, tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirY: { value: new THREE.Vector2() },
+  uSoft: { value: 0 }, uSSS: { value: 1 }, uUg: { value: new THREE.Vector4(0, 0, 0, 0) }, uUgS: { value: new THREE.Vector4(0.9, 0.9, 0.7, 0.12) }, uUgZ: { value: new THREE.Vector2(2, -2) }, uUgM: { value: new THREE.Matrix4() },
+  tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirY: { value: new THREE.Vector2() },
 };
 export const COMMON = /* glsl */`
-uniform float uTime, uNight, uWet, uRain, uFrame, uSoft, uSSS; uniform vec3 uSunDir, uCam; uniform vec4 uCloud, uLamp; uniform sampler2D tNoise, tDetail, tLamp;
+uniform float uTime, uNight, uWet, uRain, uFrame, uSoft, uSSS; uniform vec3 uSunDir, uCam; uniform vec4 uCloud, uLamp, uUg, uUgS; uniform vec2 uUgZ; uniform mat4 uUgM; uniform sampler2D tNoise, tDetail, tLamp;
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
@@ -24,6 +25,16 @@ float gRefl=0.;
 #ifndef GID
 #define GID 0.
 #endif
+// Underglow: four tubes of light under the car's edges (left and right between the wheels, front and back under the bumpers), shining down and outwards on whatever is there.
+// uUg: colour and on/off; uUgM: world to car; uUgS: where the side tubes are, half their length, half the width of the other two, and the height of all; uUgZ: where the front and back ones are.
+float ugTube(vec3 p, vec3 n, vec3 a, vec3 b){ vec3 ab=b-a; float t=dot(p-a,ab)/dot(ab,ab), e=max(max(-t,t-1.),0.)*length(ab); vec3 q=a+ab*clamp(t,0.,1.)-p; float d=length(q)+1e-4; return clamp(dot(n,q)/d*1.08-.02,0.,1.)*clamp(.42+q.y/d*1.3,0.,1.)/((d+.05)*(1.+e*3.)); }
+vec3 underglow(vec3 w, vec3 n){
+  vec3 p=(uUgM*vec4(w,1.)).xyz; if(abs(p.x)>3.2||abs(p.z)>5.2||abs(p.y)>2.6)return vec3(0.); n=mat3(uUgM)*n; float h=uUgS.w;
+  float s=ugTube(p,n,vec3(uUgS.x,h,-uUgS.y),vec3(uUgS.x,h,uUgS.y))+ugTube(p,n,vec3(-uUgS.x,h,-uUgS.y),vec3(-uUgS.x,h,uUgS.y))+.8*ugTube(p,n,vec3(-uUgS.z,h,uUgZ.x),vec3(uUgS.z,h,uUgZ.x))+.8*ugTube(p,n,vec3(-uUgS.z,h,uUgZ.y),vec3(uUgS.z,h,uUgZ.y));
+  // light that has already bounced between the road and the floor of the car
+  vec2 o=max(abs(vec2(p.x,p.z-.5*(uUgZ.x+uUgZ.y)))-vec2(uUgS.x,.5*(uUgZ.x-uUgZ.y)),0.); s+=.42*exp(-2.3*length(o)-2.4*max(p.y,0.))*(.55+.45*n.y);
+  s*=smoothstep(3.2,1.6,abs(p.x))*smoothstep(5.2,3.6,abs(p.z)); return (uUg.rgb+.05*max(uUg.r,max(uUg.g,uUg.b)))*s;
+}
 float cloudShadow(vec2 xz){ vec2 p=xz*.00016+uCloud.yz; float c=texture2D(tNoise,p).b*.62+texture2D(tNoise,p*3.7+.3).b*.38; return 1.-smoothstep(.62-uCloud.x*.32,.86-uCloud.x*.32,c)*.72*uCloud.w; }
 `;
 
@@ -70,7 +81,10 @@ export function installChunks() {
       float edge = smoothstep(.5,.42,max(abs(luv.x-.5),abs(luv.y-.5)));
       irradiance += lf.rgb * uLamp.w * edge * (dy>0.? exp(-dy*dy*.022) : exp(dy*.5)) * (.42+.58*clamp(wn.y+.15,0.,1.));
     }
-  }`);
+  }
+  #ifndef CARSKIN
+  if ( uUg.w > .5 ) irradiance += underglow( wPos, normalize(geometryNormal*mat3(viewMatrix)) );
+  #endif`);
   C.shadowmap_pars_fragment += /* glsl */`
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
   float csTap( sampler2DShadow m, vec3 c, float r ){
@@ -142,8 +156,8 @@ export function depthMat(p = {}) {
 }
 // Turns a transferred Geo into a BufferGeometry (interleaved position/uv/extras).
 export function geom(g) {
-  const b = new THREE.BufferGeometry(), I = new THREE.InterleavedBuffer(g.v, 8);
-  b.setAttribute('position', new THREE.InterleavedBufferAttribute(I, 3, 0)); b.setAttribute('uv', new THREE.InterleavedBufferAttribute(I, 2, 3)); b.setAttribute('aX', new THREE.InterleavedBufferAttribute(I, 3, 5));
+  const b = new THREE.BufferGeometry(), s = g.s || 8, I = new THREE.InterleavedBuffer(g.v, s);
+  b.setAttribute('position', new THREE.InterleavedBufferAttribute(I, 3, 0)); b.setAttribute('uv', new THREE.InterleavedBufferAttribute(I, 2, 3)); if (s > 5) b.setAttribute('aX', new THREE.InterleavedBufferAttribute(I, 3, 5));
   b.setAttribute('normal', new THREE.BufferAttribute(g.n, 4, true)); b.setAttribute('aA', new THREE.BufferAttribute(g.a, 4, true)); b.setAttribute('aB', new THREE.BufferAttribute(g.b, 4, true));
   b.setIndex(new THREE.BufferAttribute(g.i, 1)); b.computeBoundingSphere(); return b;
 }
