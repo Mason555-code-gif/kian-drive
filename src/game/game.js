@@ -9,6 +9,7 @@ import { chip } from '../gfx/chip.js';
 import { Studio } from '../gfx/studio.js';
 import { Motes, Particles, Skids, Rain, Flurry, Rush } from '../gfx/fx.js';
 import { Jets } from '../gfx/jets.js';
+import { MODELS } from '../cars/models.js';
 import { World, DISTRICTS } from '../world/world.js';
 import { SPAWN } from '../world/places.js';
 import { BRAND } from '../world/signs.js';
@@ -200,7 +201,7 @@ export class Game {
   nosTick(dt) {
     const v = this.veh, on = v.nosUse, c = this.car; if (v.lcGo) { v.lcGo = 0; this.snd.launch(v.ev); this.shake = Math.max(this.shake, 0.45); } if (v.ev) { this.voltTick(dt); if (v.st.nos && v.st.nos.cold) this.coldTick(dt); else if (this.jets.live) this.jets.off(); return; } if (on && !this.nosWas && !v.ultra) { this.snd.nosHit(); this.shake = Math.max(this.shake, 0.3); this.jets.hit(); } if (!on && this.nosWas && v.nosDry) this.snd.nosOut(); this.nosWas = on; if (!on && !this.jets.live) return;
     // where the pipes end, in car space
-    const P = c.pipes || (c.pipes = (() => { const S = c.S, z = (x) => S.FO + S.WB / 2 - x, o = []; for (const e of S.ex.length ? S.ex : S.id === 'r34' ? [[4.47, 0.268, -0.5, 0.06, 0.16]] : [[S.FO + S.WB - S.tr[1] - 0.35, 0.36, S.W / 2 - 0.04, 0.05, 0]]) { const q = z(e[0] + (e[4] ?? 0.12)) - 0.03; o.push([e[2], e[1], q, e[3]]); if (e[2] > 0.01) o.push([-e[2], e[1], q, e[3]]); } return o; })());
+    const P = c.pipes || (c.pipes = (() => { const S = c.S, z = (x) => S.FO + S.WB / 2 - x, o = []; if (MODELS[S.id]?.ex) return MODELS[S.id].ex; for (const e of S.ex.length ? S.ex : S.id === 'r34' ? [[4.47, 0.268, -0.5, 0.06, 0.16]] : [[S.FO + S.WB - S.tr[1] - 0.35, 0.36, S.W / 2 - 0.04, 0.05, 0]]) { const q = z(e[0] + (e[4] ?? 0.12)) - 0.03; o.push([e[2], e[1], q, e[3]]); if (e[2] > 0.01) o.push([-e[2], e[1], q, e[3]]); } return o; })());
     this.jets.update(dt, c.group, P, v.R, v.nosOn, false, v.speed, this.cam.position, (v.W[2].gy + v.W[3].gy) / 2, this.jetK, 0, v.ult);
   }
   // The Roadster's cold-gas nozzles in flight: one under each corner and twin side pipes on each flank. White nitrogen, no fire. Each sits in the mouth of a pipe that is part of the car's body.

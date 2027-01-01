@@ -1,8 +1,10 @@
 // Builds car meshes off the main thread.
 import { CARS, TRAFFIC } from './specs.js';
-import { buildBody, Coach } from './body.js';
+import { buildBody, buildInside, Coach } from './body.js';
 import { buildWheel, buildBrake, buildSteer } from './wheels.js';
 import { RIMS } from './data.js';
+import { MODELS } from './models.js';
+import { readModel } from './model.js';
 import { Geo, geoTransfer } from '../math.js';
 
 const ALL = [...CARS, ...TRAFFIC], find = (id) => ALL.find((s) => s.id === id);
@@ -27,15 +29,35 @@ function wingFor(S, kind, C) {
 }
 // Only the far-away cars in traffic need the last three numbers of each vertex (they turn their wheels in the shader)
 function slim(g) { const v = new Float32Array(g.nv * 5); for (let i = 0, a = 0, b = 0; i < g.nv; i++, b += 8) for (let k = 0; k < 5; k++) v[a++] = g.v[b + k]; g.v = v; g.s = 5; }
-onmessage = (e) => {
-  const m = e.data, S = find(m.car), cx = S.FO + S.WB / 2, out = {};
-  if (m.t === 'full') {
-    const C = buildBody(S, 1); if (m.wing) out.wing = wingFor(S, m.wing, C).emit(cx)[0].done(); const [b, g] = C.emit(cx); out.body = b.done(); out.glass = g.done(); out.eye = [S.eye[2], S.eye[1], cx - S.eye[0]]; out.wheelAt = [S.wheelAt[2], S.wheelAt[1], cx - S.wheelAt[0], S.wheelAt[3]]; out.steer = buildSteer(S.H > 1.6 ? 0.19 : 0.175, S.H < 1.6 ? 1 : 0).done();
+// Cars with a real 3D model. The last file read is kept: a car's wing is often asked for right after its body. Without the file the car is built from its measurements instead.
+let held = {}; const model = (id) => { if (!MODELS[id]) return null; if (held.id !== id) held = { id, H: readModel(new URL(`../../assets/cars/${id}.bin?v=${MODELS[id].v}`, import.meta.url)).catch((e) => { console.warn(e.message); if (held.id === id) held = {}; return null; }) }; return held.H; };
+// The cabin is made from the car's measurements, so what would stick out of the modelled body is pressed back inside it. I: cabin, n: how many of its vertices, skins: body and glass
+function fitInside(I, n, skins) {
+  const d = 0.05, nz = 120, nx = 24, ny = 36, top = new Float32Array(nx * nz), wid = new Float32Array(ny * nz), put = (A, w, h, pts, k) => { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of pts) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); b0 = Math.min(b0, p[1]); b1 = Math.max(b1, p[1]); const i = Math.floor(p[0]), j = Math.floor(p[1]); if (i >= 0 && i < w && j >= 0 && j < h) A[j * w + i] = Math.max(A[j * w + i], p[2]); } const [p, q, r] = pts, D = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]); if (Math.abs(D) < 1e-6) return; for (let j = Math.max(0, Math.ceil(b0 - 0.5)); j < h && j + 0.5 <= b1; j++) for (let i = Math.max(0, Math.ceil(a0 - 0.5)); i < w && i + 0.5 <= a1; i++) { const X = i + 0.5, Y = j + 0.5, u = ((X - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (Y - p[1])) / D, v = ((q[0] - p[0]) * (Y - p[1]) - (X - p[0]) * (q[1] - p[1])) / D; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; A[j * w + i] = Math.max(A[j * w + i], p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2])); } };
+  for (const [g, i0] of skins) for (let t = i0; t < g.ni; t += 3) { const V = [0, 1, 2].map((k) => { const o = g.i[t + k] * 8; return [g.v[o], g.v[o + 1], g.v[o + 2] / d + nz / 2]; }); put(top, nx, nz, V.map((p) => [Math.abs(p[0]) / d, p[2], p[1]])); put(wid, ny, nz, V.map((p) => [p[1] / d, p[2], Math.abs(p[0])])); }
+  const low = (A, w, a, z) => { let m = 9; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const x = Math.floor(a / d) + i, y = Math.floor(z / d + nz / 2) + j; if (x >= 0 && x < w && y >= 0 && y < nz && A[y * w + x] > 0) m = Math.min(m, A[y * w + x]); } return m; };
+  for (let i = 0; i < n; i++) { const o = i * 8, v = I.v; v[o + 1] = Math.min(v[o + 1], low(top, nx, Math.abs(v[o]), v[o + 2]) - 0.03); const w = low(wid, ny, v[o + 1], v[o + 2]) - 0.035; if (Math.abs(v[o]) > w) v[o] = Math.sign(v[o]) * Math.max(0.05, w); }
+}
+// What a bolt-on wing needs to know of the body: where the tail is
+const tail = (g, cx) => ({ t: [{ p: 0, v: Array.from({ length: g.nv }, (_, i) => [cx - g.v[i * 8 + 2], g.v[i * 8 + 1], Math.abs(g.v[i * 8])]) }] });
+// The car's own wheel from its 3D model (unit size, see tools/cars/kit.mjs) on the game's tyre
+const ownWheel = (S, H, a) => { const g = buildWheel(S.tr[a], S.rim[a], S.tw[a], { bare: 1 }), v0 = g.nv, r = S.rim[a] * 1.045, x = S.tw[a] * 0.45; H.parts(a && H.mesh.wheelR ? 'wheelR' : 'wheel', g); for (let i = v0; i < g.nv; i++) { const k = i * 8; g.v[k] = g.v[k] * r + x; g.v[k + 1] *= r; g.v[k + 2] *= r; } return g; };
+// An error must reach the page's onerror, which a failed promise does not
+onmessage = (e) => { make(e.data).catch((x) => setTimeout(() => { throw x; })); };
+async function make(m) {
+  const S = find(m.car), cx = S.FO + S.WB / 2, out = {}, H = m.t === 'rims' ? null : await model(S.id);
+  if (m.t === 'full' && H) {
+    const I = buildInside(S).emit(cx)[0], n = I.nv, i0 = I.ni, g = H.parts('body', I), gl = H.parts('glass'); fitInside(I, n, [[g, i0], [gl, 0]]); if (m.wing) out.wing = wingFor(S, m.wing, tail(g, cx)).emit(cx)[0].done(); out.body = g.done(); out.glass = gl.done();
+  } else if (m.t === 'full') {
+    const C = buildBody(S, 1); if (m.wing) out.wing = wingFor(S, m.wing, C).emit(cx)[0].done(); const [b, g] = C.emit(cx); out.body = b.done(); out.glass = g.done();
   }
-  if (m.t === 'wing') { const C = buildBody(S, 0); out.wing = wingFor(S, m.wing, C).emit(cx)[0].done(); }
-  if (m.t === 'full' || m.t === 'rims') { out.wf = buildWheel(S.tr[0], S.rim[0], S.tw[0], wheelOf(S, 0, m.rims)).done(); out.wr = buildWheel(S.tr[1], S.rim[1], S.tw[1], wheelOf(S, 1, m.rims)).done(); }
+  if (m.t === 'full') {
+    out.eye = [S.eye[2], S.eye[1], cx - S.eye[0]]; out.wheelAt = [S.wheelAt[2], S.wheelAt[1], cx - S.wheelAt[0], S.wheelAt[3]]; out.steer = buildSteer(S.H > 1.6 ? 0.19 : 0.175, S.H < 1.6 ? 1 : 0).done();
+  }
+  if (m.t === 'wing') { const C = H ? tail(H.parts('low'), cx) : buildBody(S, 0); out.wing = wingFor(S, m.wing, C).emit(cx)[0].done(); }
+  if (m.t === 'full' && H?.mesh.wheel && !m.rims) { out.wf = ownWheel(S, H, 0).done(); out.wr = ownWheel(S, H, 1).done(); } else if (m.t === 'full' || m.t === 'rims') { out.wf = buildWheel(S.tr[0], S.rim[0], S.tw[0], wheelOf(S, 0, m.rims)).done(); out.wr = buildWheel(S.tr[1], S.rim[1], S.tw[1], wheelOf(S, 1, m.rims)).done(); }
   if (m.t === 'full') { out.bf = buildBrake(S.rim[0] * 0.8).done(); out.br = buildBrake(S.rim[1] * 0.78).done(); }
-  if (m.t === 'low') { const [b, g] = buildBody(S, 0).emit(cx), o = new Geo(b.nv * 2, b.ni * 2 + 9000); const put = (q) => { const k0 = o.nv; for (let i = 0; i < q.nv; i++) { const k = i * 8, n = i * 4; o.vert(q.v[k], q.v[k + 1], q.v[k + 2], q.n[n] / 127, q.n[n + 1] / 127, q.n[n + 2] / 127, q.v[k + 3], q.v[k + 4], q.a.subarray(n, n + 4), q.b.subarray(n, n + 4)); } for (let i = 0; i < q.ni; i += 3) o.tri(q.i[i] + k0, q.i[i + 1] + k0, q.i[i + 2] + k0); }; put(b); if (g.ni) put(g); for (let a = 0; a < 2; a++) { const w = buildWheel(S.tr[a], S.rim[a], S.tw[a], wheelOf(S, a), 0); for (const s of [1, -1]) weld(o, w, [(s * S.track[a]) / 2, S.tr[a], (a ? -1 : 1) * S.WB / 2], s < 0); } out.far = simplify(o, 0.15).done(); out.near = o.done(); }
+  if (m.t === 'low') { const [b, g] = H ? [H.parts('low'), { ni: 0 }] : buildBody(S, 0).emit(cx), o = new Geo(b.nv * 2, b.ni * 2 + 9000); const put = (q) => { const k0 = o.nv; for (let i = 0; i < q.nv; i++) { const k = i * 8, n = i * 4; o.vert(q.v[k], q.v[k + 1], q.v[k + 2], q.n[n] / 127, q.n[n + 1] / 127, q.n[n + 2] / 127, q.v[k + 3], q.v[k + 4], q.a.subarray(n, n + 4), q.b.subarray(n, n + 4)); } for (let i = 0; i < q.ni; i += 3) o.tri(q.i[i] + k0, q.i[i + 1] + k0, q.i[i + 2] + k0); }; put(b); if (g.ni) put(g); for (let a = 0; a < 2; a++) { const w = buildWheel(S.tr[a], S.rim[a], S.tw[a], wheelOf(S, a), 0); for (const s of [1, -1]) weld(o, w, [(s * S.track[a]) / 2, S.tr[a], (a ? -1 : 1) * S.WB / 2], s < 0); } out.far = simplify(o, 0.15).done(); out.near = o.done(); }
   if (m.t !== 'low') for (const g of Object.values(out)) if (g && g.v) slim(g);
   postMessage({ id: m.id, out }, Object.values(out).filter((g) => g.v).flatMap((g) => geoTransfer(g)));
-};
+}

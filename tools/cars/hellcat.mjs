@@ -1,0 +1,11 @@
+import * as K from './kit.mjs'; import { finish } from './finish.mjs';
+const k = new K.Kit({ id: 'hellcat', src: '38a1fd', zf: 1.55, zr: -1.41, cx: 0, y0: -0.12 });
+const mat = (...m) => (q) => m.includes(q.mat), drop = (s) => k.take(s, 'k', { add: 0 }), N = { nolin: 1 };
+const wh = k.take((q) => [15, 17, 21].includes(q.mat) && q.box[0] > 0.8 && q.box[2] > 1, 'r', { add: 0 }); drop(mat(15, 16, 17, 18, 19, 20, 21));
+k.take([14], 'p'); { const p = k.take([15], 'p'); k.cut(p, (x, y, z, nx, ny, nz) => -2.17 - z, 'k', {}); } k.take(mat(6), 'm', N);
+k.take(mat(10), 'L', { glass: 1 }); k.take((q) => q.mat === 11 && q.n > 400, 'D', N); k.take((q) => q.mat === 12 && q.n > 400, 'D', N); k.take(mat(11, 12), 'H', N);
+drop(mat(4)); k.take(mat(5), 't', N); k.take(mat(3), 'B', N); k.take(mat(14), 's', N); k.take(mat(7), 'W', { glass: 1 });
+k.take(mat(13), 'h', N); k.take(mat(9), 'g', N); k.take(mat(0), 'k', N); k.take(mat(1), 'm', N); k.take([26], 'a', N); k.take((q) => q.mat === 2 && q.box[1] < 0.4, 'a', N); k.take(mat(2), 'k', N);
+const body = k.take(mat(8), 'p'); K.marker(k, body, 2.02, 2.16, 0.505, 0.54, 'o', 0.6); K.marker(k, body, -2.16, -2.02, 0.505, 0.54, 'T', 0.6);
+K.scan(k); k.add(...K.plateOn(k, +(process.env.PY || 0.475))); const c0 = k.P(0, 0.25, 1.55);
+await finish(k, { ar: [0.395, 0.395], floor: 0.14, wheel: K.wheel([wh], [c0[1], c0[2]], 1) });

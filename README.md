@@ -23,7 +23,7 @@ To put it online with GitHub Pages: repository **Settings > Pages > Deploy from 
 - **Longreach Bridge and Velocity Island**: a 3.6 km sea crossing, about half a minute at 200 km/h on the speedometer, to an island ringed by a wide 11.9 km banked speed loop with no traffic. Stop in one of the painted boxes behind the start line to be asked whether to start a time trial of one lap.
 - **Places to go inside**: 21 brand dealerships, convenience stores, cafes, fuel station shops and three mod garages. Buying a car at its own dealership costs 8% less than in the Cars window, and the car is handed over outside.
 - **Satellite map**: a minimap that opens into a full map you can zoom, pan and place waypoints on, with a route along the roads.
-- **28 real cars**, modelled in code from published dimensions, each with its own power, weight, gearing and grip. The fastest is the Yangwang U9 Xtreme and the quickest off the line is the Tesla Roadster; the 0 to 100 bars are worked out from every car's own numbers against those two.
+- **28 real cars**, each with its own power, weight, gearing and grip. Five of them (McLaren P1, Nissan Skyline GT-R R34, Mazda RX-7, Subaru Impreza WRX STI and Dodge Challenger Hellcat) use real 3D models, the others are modelled in code from published dimensions. The fastest is the Yangwang U9 Xtreme and the quickest off the line is the Tesla Roadster; the 0 to 100 bars are worked out from every car's own numbers against those two.
 - **Cars window** (`G`): Shop (sort by top speed, acceleration, lowest or highest price), Modify (paint, wheels, body, parts with brakes and nitrous, tuning) and Garage. In Modify everything can be tried on first: it goes into a cart with a live total, items can be taken out again, and one check-out pays for the lot. Part prices grow with the price of the car. Every part says in green what it would improve. In the stats white is the car as it is now and green what the cart would add; at check-out the green flows into the white. 60–TS is the time from 60 km/h to top speed. Nitrous is not counted. In the game it has its own music player with a visualiser, pause and volume, which are remembered.
 - **$RS**: earned for distance, drifts, near misses, air time and discovering areas. Every player currently has unlimited money. Set `INFINITE_MONEY = false` in `src/game/profile.js` to turn that off.
 - **Car radio** (`T`): play, pause, skip, volume knob and a live visualiser.
@@ -94,12 +94,23 @@ WebGL 2 through three.js, with procedural noise and relief on every surface, rou
 | `src/game` | Physics, traffic, people, sound, music, accounts, saved progress |
 | `src/ui` | Main menu, HUD, map, Cars window, radio, settings |
 | `firestore.rules` | Who may read and write what, for online accounts |
-| `tools` | Checks and picture generation, not needed to play |
+| `assets/cars` | Real 3D car models, see [tools/cars](tools/cars/README.md) |
+| `tools` | Checks, picture generation and the car model converter, not needed to play |
 
-Run `node tools/stamp.mjs` before publishing a change. It writes a version and the list of game files into `index.html`, which uses them at start-up to make sure a browser never mixes old and new files.
+Run `node tools/stamp.mjs` before publishing a change, and `node tools/models.mjs` before that if a car model changed. It writes a version and the list of game files into `index.html`, which uses them at start-up to make sure a browser never mixes old and new files.
 
 `node tools/physcheck.mjs` compares each car with its published 0 to 100 km/h time and top speed, and its launch to 60 on the speedometer with the real car's 0 to 60 km/h. `node tools/trafficcheck.mjs` simulates traffic and reports stuck cars and overlaps.
 
 The three songs in `assets/music` belong to their artists and record companies and are not covered by any licence in this repository.
+
+The 3D models in `assets/cars` are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified and refitted for the game:
+
+| Car | Model by |
+| --- | --- |
+| [McLaren P1](https://sketchfab.com/3d-models/f3c3e3298033428892ee5c761c7e2ca5) | subholax |
+| [Nissan Skyline GT-R R34](https://sketchfab.com/3d-models/ff8fb2251dfa4bb9979e7022c5a6666c) | Lexyc16 |
+| [Mazda RX-7 FD](https://sketchfab.com/3d-models/d35ff630df614771b82e7b2f59035b1e) | Lexyc16 |
+| [Subaru Impreza WRX STI](https://sketchfab.com/3d-models/d2a7a11fec074476a797fec81ac4b0e8) | iammoney45 |
+| [Dodge Challenger SRT](https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa) | Lambo_SC04 |
 
 Car names belong to their makers and are used only to identify the vehicles. This project is not affiliated with or endorsed by any manufacturer. three.js is used under the MIT licence.

@@ -7,6 +7,8 @@ export function buildWheel(R, rim, wd, w = {}, hi = 1) {
   const C = new Coach(), n = w.n || 5, N = hi ? 80 : 20, hw = wd / 2, rr = rim * 1.045, lathe = (P, m, M = 0) => { const rings = P.map(([x, r]) => Array.from({ length: N }, (_, i) => { const a = (i / N) * TAU; return [x, Math.sin(a) * r, Math.cos(a) * r]; })); C.loft(rings, m, { cap: 0, M }); };
   // tyre
   const sh = R - rr; lathe([[hw * 0.86, rr - 0.004], [hw * 0.98, rr + sh * 0.18], [hw * 1.045, rr + sh * 0.45], [hw * 1.03, rr + sh * 0.72], [hw * 0.955, R - 0.012], [hw * 0.86, R - 0.002], [hw * 0.45, R], [-hw * 0.45, R], [-hw * 0.86, R - 0.002], [-hw * 0.955, R - 0.012], [-hw * 1.03, rr + sh * 0.6], [-hw * 0.9, rr]], 'y');
+  // a modelled wheel brings its own lip and spokes
+  if (w.bare) { inner(C, N, [[hw * 0.86, rr - 0.012], [-hw * 0.2, rr - 0.03], [-hw * 0.8, rr - 0.02]], 'u'); return pack(C); }
   // rim barrel and lip
   const lip = w.lip ?? 0.02, face = hw * 0.8; lathe([[hw * 0.86, rr - 0.004], [hw * 0.905, rr + 0.004], [hw * 0.905, rr - 0.012], [hw * 0.86, rr - 0.018], [hw * 0.86 - lip, rr - 0.028 - lip * 0.25]], w.lm || 'r'); inner(C, N, [[hw * 0.86 - lip, rr - 0.028 - lip * 0.25], [-hw * 0.2, rr - 0.05], [-hw * 0.8, rr - 0.03]], 'u');
   const z1 = face - lip * 0.8, z0 = z1 - (w.c ?? 0.05), hub = w.hub || 0.075, ro = rr - 0.026 - lip * 0.2, zz = (r) => lerp(z0, z1, Math.pow(clamp((r - hub) / (ro - hub), 0, 1), w.cp || 1.5));

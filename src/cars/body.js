@@ -245,6 +245,8 @@ export function buildBody(S, hi = 1) {
   if (S.plate !== 0) { const p = S.plate || {}; if (p.r !== 0) { const y = p.r || 0.5, x = p.rx || L - 0.02; C.box(x, y, 0, 0.012, 0.11, 0.5, 'l', { bev: 0.003, M: 0 }); C.box(x - 0.006, y, 0, 0.012, 0.13, 0.52, 'k', { bev: 0.003, M: 0 }); } }
   return C;
 }
+// Only the cabin: seats, dashboard, screens and tub. The cars that have a real 3D model in assets/cars use it under their own bodywork.
+export function buildInside(S) { const C = new Coach(), cb = S.cab, k = cb.k || [0.3, 0.62, 0.3, 0.62], P = cb.b, mid = (a, b, q, w) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, b[2] * w], bs = rowSpline([P[0], mid(P[0], P[1], k[0], k[1]), P[1], P[2], P[3], mid(P[4], P[3], k[2], k[3]), P[4]], 2), N = 96, base = Array.from({ length: N }, (_, j) => { const b = bs((6 * j) / (N - 1)); return [b[0], j === 0 || j === N - 1 ? 0 : Math.max(0, b[2])]; }); C.L = S.L; C.S = S; const B = inset(base, 0.055).map((p) => [p[0], Math.max(-0.01, p[1])]); B[0][1] = B[N - 1][1] = -0.01; interior(C, S, B); return C; }
 // Two wiper arms lying on the foot of the windscreen (left-hand drive sweep)
 function wipers(C, S) { const y = S.cab.b[0][1] + C.cowl, w = S.cab.b[1][2], q = (z, h) => { const f = C.on('F', Math.abs(z), y + h, 1); return [f.o[0] - 0.012, f.o[1] + 0.008, z]; }; const k = S.H > 1.5 ? 1.25 : 1; for (const [a, b, h] of [[0.62, -0.02, 0.05], [-0.06, -0.72, 0.045]]) { C.tube([0, 0.25, 0.5, 0.75, 1].map((t) => q(lerp(a, b, t) * w, 0.015 + (0.02 + h * (1 - Math.pow(2 * t - 1, 2)) * 0.5 + t * h) * k)), 0.006, 'm', { M: 0, n: 6 }); C.tube([q(a * w, 0.0), q(lerp(a, b, 0.45) * w, 0.05 * k + 0.01)], 0.008, 'm', { M: 0, n: 6 }); } }
 // Window outline clipped to a slanted pillar band [x bottom, y bottom, x top, y top, width].

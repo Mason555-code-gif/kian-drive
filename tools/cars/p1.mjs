@@ -1,0 +1,20 @@
+import * as K from './kit.mjs'; import { finish } from './finish.mjs';
+const k = new K.Kit({ id: 'p1', src: 'f3c3e3', keep: (p) => p.mat === 0, zf: 249.6, zr: -303.3, cx: 7.28, y0: -0.42 }).split([0, 2, 7, 8, 20, 9, 11, 12]);
+k.take(['2.9', '20.1', '7.16', '0.4', '0.5', '0.20', '0.21', '7.11', '7.13'], 'm', { nolin: 1 }); k.take(k.L.filter((q) => /^8\./.test(q.i) && ((q.box[2] > 173 && q.box[1] > 36) || (q.box[5] < -220 && q.box[4] > 100))).map((q) => q.i), 'm', { nolin: 1 });
+k.take([14, 15, 19, 26, 73, 74, '2.0', '2.3', '2.6', '2.16', '2.18', '2.19', '2.27', '2.31', '2.32', '2.35', '2.40', '2.9', '20.*'], 'p');
+k.take(['2.1', '2.4', '2.5', '2.12', '2.13', '2.14', '2.15', '2.17', '2.33', '2.34', '2.37', '2.39'], 'c', { nolin: 1 }); k.take(['2.8', '2.7'], 'x'); k.take(['2.*'], 'k');
+const side = (n, m, lim) => k.take(k.L.filter((q) => String(q.i).startsWith(n + '.') && lim(q)).map((q) => q.i), m);
+for (const n of [7, 8]) { const sill = (q) => q.box[4] < 50; side(n, 'c', sill); side(n, 'k', (q) => (q.box[2] > -62 && q.box[5] < 182 && q.box[1] > 50 && q.box[4] < 114) || (q.box[2] > -156 && q.box[5] < -36 && q.box[1] > 59 && q.n < 300)); k.take([n + '.*'], 'p'); }
+const led = k.take(['0.9'], 'k'); k.take(['0.*'], 'p');
+k.take([16, 37, 13, 35, 36, 87], 'c'); k.take([17, 18, 57, 58, 59, 60, 63, 72, 77, 78], 'm', { nolin: 1 }); k.take([86, 80, 81], 'g', { nolin: 1 }); k.take([10], 'k'); k.take([1, 30], 'c', { nolin: 1 }); k.take([38, 39], 'k', { nolin: 1 });
+k.take(['9.0'], 'k'); k.take(['9.*'], 'k'); k.take([27], 'k'); k.take([28, 29, 49, 50], 'x'); k.take([42, 43, 64, 65, 66, 67, 79], 'm', { nolin: 1 });
+// mirrors: the patch that faces back is the glass
+for (const n of [11, 12]) { const m = k.L.filter((q) => String(q.i).startsWith(n + '.')); for (const q of m) { const p = k.take([q.i], 'p'); let z = 0, a = 0; for (let o = 0; o < p.pos.length; o += 9) { const P = p.pos, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2], c = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; z += c[2]; a += Math.hypot(...c); } if (z / a < -0.9 && a > 0.01) p.m = 's'; } }
+k.take([48, 21, 22, 51, 40, 41], 'W', { glass: 1 }); k.take([31, 32], 'L', { glass: 1 }); k.take([33, 34], 'k', { nolin: 1 }); k.take([75, 76], 'D', { nolin: 1 }); k.take([61, 62, 70, 71], 'H', { nolin: 1 }); k.take([68, 69], 's', { nolin: 1 });
+// the light line that runs along the edge of the tail
+{ const R = K.rims(led), w = led.box(); console.log('tail strip', w.map((v) => v.toFixed(2)).join(), R.length, R.slice(0, 3).map((L) => L.length + ':' + L[0].map((v) => v.toFixed(2)) + '->' + L[L.length - 1].map((v) => v.toFixed(2))).join('  ')); const by = new Map(); for (let i = 0; i < led.pos.length; i += 3) { const x = Math.round(led.pos[i] * 60); const o = by.get(x) || [led.pos[i], 9, -9, 0, 0]; if (led.pos[i + 1] < o[1]) { o[1] = led.pos[i + 1]; o[3] = led.pos[i + 2]; } if (led.pos[i + 1] > o[2]) { o[2] = led.pos[i + 1]; o[4] = led.pos[i + 2]; } by.set(x, o); } const line = (m, h, back, r) => { const L = [...by.values()].sort((a, b) => a[0] - b[0]).map((o) => [o[0], K.lerp(o[1], o[2], h), K.lerp(o[3], o[4], h) - back]), t = K.tube(m, K.soften(K.even(L, 0.03), 3), r, 6); t.nolin = 1; k.add(t); }; line('t', 0.1, 0.014, 0.0085); line('B', -0.3, 0.012, 0.0075);
+  // and on round the outer corner of the grille: the last point of the grille before the bodywork begins, at each height
+  const P = [[0.69, 0.8, -1.765], [0.67, 0.81, -1.755], [0.65, 0.815, -1.752], [0.63, 0.815, -1.752], [0.61, 0.811, -1.755], [0.59, 0.803, -1.762], [0.57, 0.788, -1.778], [0.55, 0.766, -1.802], [0.535, 0.745, -1.825]].map(([y, x, z]) => [x, y, z]);
+  for (const sd of [1, -1]) for (const [m, d, r] of [['t', 0.012, 0.0085], ['B', 0.032, 0.0075]]) { const t = K.tube(m, K.soften(P.map(([x, y, z]) => [sd * (x - d), y, z - 0.014]), 2), r, 6); t.nolin = 1; k.add(t); } }
+k.add(...K.plateOn(k, +(process.env.PY || 0.435)));
+await finish(k, { ar: [0.385, 0.4], floor: 0.13 });
